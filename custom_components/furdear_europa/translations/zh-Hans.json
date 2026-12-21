@@ -1,0 +1,20 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Furdear Europa Pro",
+        "description": "请先配置官方 Tuya 集成，再填写耐宠 Europa Pro 在局域网中的地址。",
+        "data": {
+          "host": "喂食器 IPv4 地址"
+        }
+      }
+    },
+    "error": {
+      "invalid_host": "请输入有效的 IPv4 地址。",
+      "device_count": "已加载的 Tuya 集成中需要恰好有一台匹配的 Europa Pro。"
+    },
+    "abort": {
+      "already_configured": "已配置这台喂食器。"
+    }
+  }
+}

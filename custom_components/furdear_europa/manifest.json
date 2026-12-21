@@ -1,0 +1,21 @@
+{
+  "domain": "furdear_europa",
+  "name": "Furdear Europa Pro",
+  "codeowners": [
+    "@bigheadsnake"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "ffmpeg",
+    "stream",
+    "tuya"
+  ],
+  "documentation": "https://github.com/bigheadsnake/ha-furdear-europa-pro",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/bigheadsnake/ha-furdear-europa-pro/issues",
+  "requirements": [
+    "tinytuya==1.21.1"
+  ],
+  "version": "0.1.0"
+}
