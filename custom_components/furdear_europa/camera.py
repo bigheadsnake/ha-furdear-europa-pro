@@ -73,12 +73,25 @@ class FeederCamera(Camera):
                 if stream is not None:
                     self._hls_source_at = monotonic()
                 return stream
-            if monotonic() - self._hls_source_at >= STREAM_REUSE_SECONDS:
+            stream = self.stream
+            if not stream.available or monotonic() - self._hls_source_at >= STREAM_REUSE_SECONDS:
                 async with asyncio.timeout(10):
                     source = await self.stream_source()
                 if not source:
                     raise HomeAssistantError("涂鸦暂时没有返回直播地址")
-                self.stream.update_source(source)
+                if not stream.available:
+                    # A worker sleeping in retry backoff can exit on update_source
+                    # and remove a newly registered HLS provider. Finish it first.
+                    settings = stream.dynamic_stream_settings
+                    preload = settings.preload_stream
+                    try:
+                        settings.preload_stream = False
+                        await stream.stop()
+                        # Let HA's worker_finished cleanup run before add_provider.
+                        await asyncio.sleep(0)
+                    finally:
+                        settings.preload_stream = preload
+                stream.update_source(source)
                 self._hls_source_at = monotonic()
             return self.stream
 

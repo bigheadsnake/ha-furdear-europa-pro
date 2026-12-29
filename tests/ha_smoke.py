@@ -152,6 +152,32 @@ async def exercise(hass):
         ):
             assert await camera.FeederCamera(device.id).async_camera_image() == b"image"
             assert [item.args for item in allocate.await_args_list] == [("hls",), ("rtsp",)]
+        # During retry backoff the old worker must exit before HA can attach
+        # the next HLS provider. Exercise this even inside the URL reuse window.
+        events = []
+        video = camera.FeederCamera(device.id)
+        settings = SimpleNamespace(preload_stream=True)
+
+        async def finish_worker():
+            assert not settings.preload_stream
+            events.append("stop")
+            asyncio.get_running_loop().call_soon(events.append, "cleanup")
+
+        video.stream = SimpleNamespace(
+            available=False, dynamic_stream_settings=settings, stop=finish_worker,
+            update_source=lambda source: events.append(source),
+        )
+        video._hls_source_at = camera.monotonic()
+        with patch.object(video, "stream_source", new=AsyncMock(return_value="renewed")) as renew:
+            assert await video.async_create_stream() is video.stream
+            assert events == ["stop", "cleanup", "renewed"]
+            assert settings.preload_stream
+            video.stream.available = True
+            await video.async_create_stream()
+            renew.assert_awaited_once()
+            video._hls_source_at -= camera.STREAM_REUSE_SECONDS + 1
+            await video.async_create_stream()
+            assert events == ["stop", "cleanup", "renewed", "renewed"]
         candidate.plan = "invalid"
         await coordinator.async_refresh()
         assert hass.states.get(plan).state == "收到其他格式"
