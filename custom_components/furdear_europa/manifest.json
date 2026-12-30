@@ -1,6 +1,7 @@
 {
   "domain": "furdear_europa",
   "name": "Furdear Europa Pro",
+  "categories": ["pets"],
   "codeowners": [
     "@bigheadsnake"
   ],

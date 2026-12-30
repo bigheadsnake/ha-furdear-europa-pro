@@ -13,10 +13,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
       - run: python -B -m unittest discover -s tests -v
@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - uses: hacs/action@main
@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Prepare the simulator dependencies
@@ -43,7 +43,10 @@ jobs:
           python3 -m pip download --no-deps --only-binary=:all: --dest "$RUNNER_TEMP/wheels" tinytuya==1.21.1
       - name: Install into disposable HA and exercise the integration offline
         run: |
-          docker run --rm --network none --workdir /tmp \
+          # Zeroconf needs a multicast interface, even with simulated devices.
+          network=$(docker network create --internal "ha-test-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT")
+          trap 'docker network rm "$network"' EXIT
+          docker run --rm --network "$network" --workdir /tmp \
             -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/wheels:/wheels:ro" \
             --entrypoint sh ghcr.io/home-assistant/home-assistant:2026.10.4 \
             -c 'uv pip install --offline --no-deps --python "$(command -v python)" /wheels/tinytuya-*.whl && python -B /src/tests/ha_smoke.py'
