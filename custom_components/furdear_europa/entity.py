@@ -8,14 +8,16 @@ from . import device_info
 class FeederEntity(CoordinatorEntity):
     """Track availability from the latest LAN snapshot."""
 
-    def __init__(self, coordinator, key, name, dp, icon):
+    _attr_has_entity_name = True
+
+    def __init__(self, coordinator, key, dp, icon):
         super().__init__(coordinator)
         self.dp = dp
         self._attr_unique_id = f"{coordinator.device_id}_{key}"
         self._key = key
-        self._attr_name = name
+        self._attr_translation_key = key
         self._attr_icon = icon
-        self._attr_device_info = device_info(coordinator.device_id)
+        self._attr_device_info = device_info(coordinator.device_id, coordinator.title)
 
     @property
     def suggested_object_id(self):

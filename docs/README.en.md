@@ -1,8 +1,10 @@
 # Furdear Europa Pro for Home Assistant
 
+[![Open Furdear Europa Pro in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=bigheadsnake&repository=ha-furdear-europa-pro&category=integration)
+
 [中文](../README.md) · [Entity IDs and data points](entities.md) · [Tests](testing.md)
 
-A community integration for the **Furdear Europa Pro wet food feeder**. Useful when the official Tuya integration lists the device but exposes no feeding controls. This review build registers 22 entities under a single device. Tested in an isolated HA Core 2026.10.4 instance with a simulated feeder and TinyTuya 1.21.1.
+A community integration for the **Furdear Europa Pro wet food feeder**. Useful when the official Tuya integration lists the device but exposes no feeding controls. The integration registers 25 entities per feeder and supports multiple feeders. Tested in an isolated HA Core 2026.10.4 instance with simulated feeders and TinyTuya 1.21.1.
 
 ## What runs locally?
 
@@ -12,12 +14,21 @@ A community integration for the **Furdear Europa Pro wet food feeder**. Useful w
 
 ## Installation
 
-1. Pair the feeder in the Tuya app. Confirm the official HA Tuya integration sees exactly one matching feeder.
+Use the button above or add `https://github.com/bigheadsnake/ha-furdear-europa-pro` in **HACS → Custom repositories** as an integration and download it. Restart HA and skip the manual copy in step 2.
+
+1. Pair your feeders in the Tuya app. Check that the official HA Tuya integration lists them, even if they have no entities.
 2. Copy [`custom_components/furdear_europa`](../custom_components/furdear_europa) into your HA configuration directory under `custom_components/`. Check that `custom_components/furdear_europa/manifest.json` exists. Restart HA.
-3. Go to **Settings → Devices & services → Add integration → Furdear Europa Pro**. Enter the feeder's LAN IPv4 address. A DHCP reservation is recommended.
-4. Compare the reported tray, lid and mode with the app before using any control. The setup form supports English and Simplified Chinese. Most entity names, options and device errors are currently in Chinese.
+3. Open **Settings → Devices & services**. Configure the discovered feeder and confirm its address. If no card appears, use **Add integration → Furdear Europa Pro** to start automatic address lookup.
+4. Compare the reported tray, lid and mode with the app before using any control. The setup form supports English and Simplified Chinese. Entity labels, choices and errors are localized. Use the raw values of select entities in automations.
 
 Keep a single LAN controller connected to a feeder. The old test domain and the new integration have different identifiers. Back up HA and check automation references before migrating. The official Tuya integration should remain enabled.
+
+## Discovery and multiple feeders
+
+- For a single available feeder, confirm the suggested address. For multiple feeders, confirm each discovery card or select one from the list. The last six characters of the device ID and an extra number when needed help distinguish duplicate names.
+- The first automatic card needs a matching HA DHCP event and a Tuya UDP announcement from the paired device. Network isolation, VLANs and Docker bridge networking can prevent discovery. Allow about eight seconds for lookup. On the fallback form leave the address blank to retry or enter a local IPv4 address.
+- When the integration is loaded, it also checks for new feeders on startup, Tuya login and Tuya device creation. To enable startup discovery before the first entry on networks without DHCP discovery, optionally add a top-level `furdear_europa:` line to `configuration.yaml` and restart.
+- A read-only local status check verifies the address after confirmation. Shared devices are deduplicated by Tuya device ID. Each feeder has its own connection, cache, options and entity IDs. Check the actual IDs in HA before copying automation examples.
 
 ## Operating the feeder
 
@@ -25,10 +36,38 @@ Cooling can be toggled in both modes. Select manual mode before operating the tr
 
 Test movement with an empty tray and keep pets away from the mechanism. This integration does not enforce a heating timeout or monitor food temperature. A switch reports a device setting, not measured cooling or heating performance.
 
+## Optional cloud schedule access
+
+Off by default. Only the Tuya China data center is supported. This option uses a separate developer project. The official HA Tuya session still provides the LAN credentials and camera access.
+
+1. Create a Smart Home project in the [Tuya developer portal](https://platform.tuya.com/cloud/). Check the availability, terms, expiry and quota of IoT Core, Authorization Token Management and Smart Home Basic Service.
+2. Link your app account by scanning the QR code. Choose custom linking, select only the feeders that need schedule queries and grant read access.
+3. In HA, open **Settings → Devices & services → Furdear Europa Pro → target feeder → Configure**. Enable schedule queries and enter the project Access ID and Access Secret. Saving validates access and reloads the integration. To rotate credentials, enter both values again.
+4. Check the plan count, source and report time. After editing a plan in the app, press **Refresh meal plan**. Cloud refresh is unavailable when disabled.
+
+After setup the integration checks once on load and on each manual request. It queries the latest `meal_plan` shadow. A missing property triggers a lookup of up to 20 reports from the last 24 hours via v2.1. A request cannot force a device report. Older cloud data, empty packets and errors leave the last valid plan in place. Verify deletions in the app.
+
+Turning the option off removes the credentials from current entry options. HA configuration and backups may contain the secret in plain text. Keep both private. Revoke project access in Tuya if needed. The schedule cache survives disabling cloud access and is removed when you remove the integration.
+
 ## Reading schedules
 
-The `sensor.furdear_europa_pro_meal_plan` entity retains the last recognized report. If no schedule is shown, open an existing plan in the app, verify it and save it unchanged while the integration is connected. Check `last_synced` and `plans`. Normal polling may never return a schedule.
+The `sensor.furdear_europa_pro_meal_plan` entity retains the last recognized report. Its state is the record count or unknown. For LAN-only setups without a report, open an existing plan in the app, verify it and save it unchanged while the integration is connected. Check `last_synced` and `plans`. Normal polling may never return a schedule.
 
 Records include local start time, tray, feeding window, repeat mask, enable flag and preheat settings. Only the daily mask has been verified. Disabled records are included. Unknown reports and outages can leave an older cached plan in place. A scheduled meal does not confirm that the feeding occurred. Schedule editing stays in the app.
 
 For troubleshooting, include HA, firmware and integration versions and a minimal reproduction. Remove device IDs, LAN addresses, local keys, photos and stream URLs. Never post raw diagnostics or HA storage files.
+
+### Automation reference
+
+| Entity suffix | Meaning |
+| --- | --- |
+| `refresh_plan` | Read-only cloud refresh button |
+| `plan_source` | `none`, `lan`, `shadow`, `history` or `cached` |
+| `plan_time` | Cloud report timestamp or local reception time |
+| `meal_plan` | Count with `plans`, `last_synced`, `source`, `sync_status`, `last_cloud_check` and `cloud_enabled` attributes |
+
+The last cloud check updates on failed attempts too. Use the report time to judge freshness. For `older_report` the existing schedule was newer. For `cloud_auth` or `cloud_query` check project access and device association.
+
+The select values for mode are `manual` and `smart`. Tray values run from `tray_1` to `tray_5`. Use the stable entity IDs from the [entity table](entities.md).
+
+[MIT license](../LICENSE) · Independent community project.

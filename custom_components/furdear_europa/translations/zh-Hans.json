@@ -1,20 +1,301 @@
 {
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
-        "title": "Furdear Europa Pro",
-        "description": "请先配置官方 Tuya 集成，再填写耐宠 Europa Pro 在局域网中的地址。",
+        "title": "选择喂食器",
+        "description": "选择涂鸦账号中的耐宠 Europa Pro。名称相同时可根据设备编号末六位区分。",
         "data": {
-          "host": "喂食器 IPv4 地址"
+          "device_id": "喂食器"
+        }
+      },
+      "confirm": {
+        "title": "添加 {name}？",
+        "description": "发现 {name}，局域网地址为 {host}。确认后会读取设备状态并添加喂食器。请避免同一台设备同时连接两个局域网控制器。"
+      },
+      "address": {
+        "title": "查找 {name}",
+        "description": "留空并提交可重新寻找 {name}。也可手动填写喂食器的局域网 IPv4 地址，提交后会验证并添加。",
+        "data": {
+          "host": "局域网 IPv4 地址（可选）"
         }
       }
     },
     "error": {
-      "invalid_host": "请输入有效的 IPv4 地址。",
-      "device_count": "已加载的 Tuya 集成中需要恰好有一台匹配的 Europa Pro。"
+      "invalid_host": "请输入有效的局域网 IPv4 单播地址。",
+      "not_found": "未收到匹配的设备广播，请检查网络后重试或填写地址。",
+      "host_in_use": "该地址已被另一台喂食器使用，请先核对两台设备的网络设置。",
+      "cannot_connect": "无法验证此喂食器，请核对 IP、涂鸦配对和其他局域网控制连接。"
     },
     "abort": {
-      "already_configured": "已配置这台喂食器。"
+      "already_configured": "匹配的喂食器已配置或已忽略。",
+      "not_paired": "未找到匹配的 Europa Pro，请先在 App 配对并加载官方 Tuya 集成。",
+      "no_local_key": "涂鸦尚未提供局域网密钥，请重新加载官方 Tuya 集成。"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "云端喂食计划",
+        "description": "仅适用于涂鸦中国数据中心，可选。首次开启或更换凭据时同时填写两项，均留空则沿用原凭据。关闭后删除已保存的凭据。修改后会重载此集成。",
+        "data": {
+          "cloud_enabled": "开启只读计划查询",
+          "client_id": "Access ID",
+          "client_secret": "Access Secret"
+        }
+      }
+    },
+    "error": {
+      "cloud_auth": "请检查项目凭据、中国数据中心和 API 授权。",
+      "cloud_query": "涂鸦未返回有效结果，请检查设备关联和 IoT Core 权益。",
+      "invalid_plan": "计划为空或格式未知，请在 App 中核对。",
+      "cloud_unavailable": "无法连接涂鸦云，请稍后重试。",
+      "credentials": "请同时填写 Access ID 和 Access Secret。"
+    }
+  },
+  "exceptions": {
+    "cloud_auth": {
+      "message": "请检查项目凭据、中国数据中心和 API 授权。"
+    },
+    "cloud_query": {
+      "message": "涂鸦未返回有效结果，请检查设备关联和 IoT Core 权益。"
+    },
+    "invalid_plan": {
+      "message": "计划为空或格式未知，请在 App 中核对。"
+    },
+    "cloud_unavailable": {
+      "message": "无法连接涂鸦云，请稍后重试。"
+    },
+    "no_plan": {
+      "message": "影子和最近 24 小时的上报中均未找到计划。"
+    },
+    "storage": {
+      "message": "保存喂食计划失败。"
+    },
+    "older_report": {
+      "message": "云端记录较旧，已保留本地较新的计划。"
+    },
+    "busy": {
+      "message": "正在刷新，请稍候。"
+    },
+    "disabled": {
+      "message": "请先在集成选项中开启云端计划查询。"
+    },
+    "manual": {
+      "message": "请先切到手动模式"
+    },
+    "lid": {
+      "message": "请先关闭电子盖"
+    },
+    "moving": {
+      "message": "请等转盘到位后再操作"
+    },
+    "smart": {
+      "message": "请先关闭电子盖，再切到智能模式"
+    },
+    "mode": {
+      "message": "喂食器尚未回报所选模式，请查看当前状态后再试"
+    },
+    "command": {
+      "message": "喂食器未确认指令，请查看当前状态后再试"
+    },
+    "tuya": {
+      "message": "涂鸦集成当前不可用"
+    },
+    "stream": {
+      "message": "涂鸦暂时没有返回直播地址"
+    },
+    "option": {
+      "message": "未知选项"
+    },
+    "tuya_setup": {
+      "message": "涂鸦集成尚未加载这台 Europa Pro"
+    },
+    "lan_key": {
+      "message": "涂鸦集成尚未提供局域网连接信息"
+    },
+    "broadcast": {
+      "message": "无法监听喂食器的局域网广播"
+    },
+    "lan_response": {
+      "message": "喂食器未返回完整的局域网状态"
+    }
+  },
+  "entity": {
+    "select": {
+      "feeding_mode": {
+        "name": "喂食模式",
+        "state": {
+          "manual": "手动",
+          "smart": "智能"
+        }
+      },
+      "target_tray": {
+        "name": "目标盘",
+        "state": {
+          "tray_1": "1 号盘",
+          "tray_2": "2 号盘",
+          "tray_3": "3 号盘",
+          "tray_4": "4 号盘",
+          "tray_5": "5 号盘"
+        }
+      },
+      "night_vision": {
+        "name": "红外夜视",
+        "state": {
+          "auto": "自动",
+          "off": "关闭",
+          "on": "开启"
+        }
+      },
+      "motion_sensitivity": {
+        "name": "移动侦测灵敏度",
+        "state": {
+          "low": "低",
+          "medium": "中",
+          "high": "高"
+        }
+      },
+      "record_mode": {
+        "name": "录像模式",
+        "state": {
+          "event": "事件录像",
+          "continuous": "连续录像"
+        }
+      }
+    },
+    "button": {
+      "camera_left": {
+        "name": "向左转"
+      },
+      "camera_right": {
+        "name": "向右转"
+      },
+      "refresh_plan": {
+        "name": "刷新喂食计划"
+      }
+    },
+    "number": {
+      "camera_volume": {
+        "name": "摄像头音量"
+      }
+    },
+    "switch": {
+      "cooling": {
+        "name": "制冷开关"
+      },
+      "heating": {
+        "name": "手动加热"
+      },
+      "feeding_lid": {
+        "name": "电子盖"
+      },
+      "camera_flip": {
+        "name": "画面翻转"
+      },
+      "camera_watermark": {
+        "name": "时间水印"
+      },
+      "camera_privacy": {
+        "name": "摄像头隐私模式"
+      },
+      "motion_detection": {
+        "name": "移动侦测"
+      },
+      "sd_recording": {
+        "name": "SD 卡录像设置"
+      }
+    },
+    "binary_sensor": {
+      "lid_open": {
+        "name": "电子盖状态"
+      },
+      "tray_moving": {
+        "name": "转盘未到位"
+      }
+    },
+    "sensor": {
+      "current_tray": {
+        "name": "到位盘",
+        "state": {
+          "tray_1": "1 号盘",
+          "tray_2": "2 号盘",
+          "tray_3": "3 号盘",
+          "tray_4": "4 号盘",
+          "tray_5": "5 号盘"
+        }
+      },
+      "sd_status": {
+        "name": "存储卡状态",
+        "state": {
+          "normal": "正常",
+          "error": "异常",
+          "full": "空间不足",
+          "formatting": "格式化中",
+          "missing": "无存储卡"
+        }
+      },
+      "meal_plan": {
+        "name": "智能喂食计划",
+        "state_attributes": {
+          "plans": {
+            "name": "计划明细"
+          },
+          "last_synced": {
+            "name": "上报时间"
+          },
+          "source": {
+            "name": "来源",
+            "state": {
+              "none": "等待上报",
+              "cached": "本地缓存",
+              "lan": "局域网上报",
+              "shadow": "涂鸦设备影子",
+              "history": "涂鸦上报日志"
+            }
+          },
+          "sync_status": {
+            "name": "同步状态",
+            "state": {
+              "waiting": "等待上报",
+              "syncing": "刷新中",
+              "synced": "已同步",
+              "cached": "已载入缓存",
+              "no_plan": "影子和最近 24 小时的上报中均未找到计划。",
+              "cloud_auth": "请检查项目凭据、中国数据中心和 API 授权。",
+              "cloud_query": "涂鸦未返回有效结果，请检查设备关联和 IoT Core 权益。",
+              "invalid_plan": "计划为空或格式未知，请在 App 中核对。",
+              "cloud_unavailable": "无法连接涂鸦云，请稍后重试。",
+              "older_report": "云端记录较旧，已保留本地较新的计划。",
+              "storage": "保存喂食计划失败。"
+            }
+          },
+          "last_cloud_check": {
+            "name": "最近云端查询"
+          },
+          "cloud_enabled": {
+            "name": "已启用云端查询"
+          }
+        }
+      },
+      "plan_source": {
+        "name": "计划来源",
+        "state": {
+          "none": "等待上报",
+          "cached": "本地缓存",
+          "lan": "局域网上报",
+          "shadow": "涂鸦设备影子",
+          "history": "涂鸦上报日志"
+        }
+      },
+      "plan_time": {
+        "name": "计划上报时间"
+      }
+    },
+    "camera": {
+      "live": {
+        "name": "实时画面"
+      }
     }
   }
 }

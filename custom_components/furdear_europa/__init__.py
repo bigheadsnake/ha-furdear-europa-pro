@@ -9,19 +9,22 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 import tinytuya
-from tinytuya import scanner
 from tinytuya.core import command_types
 
+from .cloud import PlanError, async_fetch_plan
+from .discovery import (
+    DOMAIN, MODEL, get_discovery, matching_devices, scan_addresses, start_discovery,
+)
 from .meal_plan import decode_meal_plan
 
-DOMAIN = "furdear_europa"
-PRODUCT_ID = "wyrbgb458365ktpa"
+CONFIG_SCHEMA = cv.empty_config_schema(DOMAIN)
 PTZ_STEP_SECONDS = 0.55
-DISCOVERY_SECONDS = 8
 DISCOVERY_INTERVAL = 30
 STATUS_KEYS = {"155", "170", "172", "173", "185"}
 PLATFORMS = (
@@ -31,37 +34,37 @@ PLATFORMS = (
 _LOGGER = logging.getLogger(__name__)
 
 
-def matching_devices(hass):
-    """Find the feeder in loaded Tuya entries without storing another credential."""
-    return {
-        device.id: (manager, device)
-        for entry in hass.config_entries.async_loaded_entries("tuya")
-        if (manager := entry.runtime_data.manager)
-        for device in manager.device_map.values()
-        if device.product_id == PRODUCT_ID
-    }
+async def async_setup(hass, config):
+    """Offer other feeders on startup or when Tuya loads after us."""
+    start_discovery(hass)
+    return True
 
 
-def device_info(device_id):
+def device_info(device_id, title=MODEL):
     return DeviceInfo(
         identifiers={(DOMAIN, device_id)},
         manufacturer="Furdear",
         model="Europa Pro",
-        name="Furdear Europa Pro",
+        name=title,
     )
 
 
 async def async_setup_entry(hass, entry):
     if not (pair := matching_devices(hass).get(entry.unique_id)):
-        raise ConfigEntryNotReady("涂鸦集成尚未加载这台 Europa Pro")
+        raise ConfigEntryNotReady(translation_domain=DOMAIN, translation_key="tuya_setup")
     _, device = pair
     if not device.local_key:
-        raise ConfigEntryNotReady("涂鸦集成尚未提供局域网连接信息")
+        raise ConfigEntryNotReady(translation_domain=DOMAIN, translation_key="lan_key")
     coordinator = FeederCoordinator(hass, entry, device.id, device.local_key)
+    initial = get_discovery(hass).initial_reports.pop(device.id, None)
+    if initial and initial[0] == entry.data["host"]:
+        coordinator.seed_plan(initial[1], initial[2])
     try:
         await coordinator.async_config_entry_first_refresh()
         entry.runtime_data = coordinator
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        if coordinator.cloud_enabled:
+            coordinator.start_plan_sync()
     except BaseException:
         await coordinator.async_close()
         raise
@@ -75,6 +78,66 @@ async def async_unload_entry(hass, entry):
     return True
 
 
+def _plan_store(hass, entry):
+    return Store(
+        hass, 1, f"{DOMAIN}.meal_plan.{entry.entry_id}", private=True, atomic_writes=True
+    )
+
+
+async def async_remove_entry(hass, entry):
+    """Forget the schedule when the user removes the integration."""
+    await _plan_store(hass, entry).async_remove()
+
+
+def connect_lan(device_id, host, local_key):
+    lan = tinytuya.Device(
+        device_id, host, local_key,
+        version=3.5, connection_timeout=1.5, persist=True,
+    )
+    lan.set_socketRetryLimit(1)
+    lan.set_socketRetryDelay(0.15)
+    return lan
+
+
+def read_status(lan, device_id, on_report=None):
+    for _ in range(2):
+        packet = lan.status()
+        for _ in range(5):
+            if not isinstance(packet, dict) or "Err" in packet:
+                break
+            if any(packet.get(key) not in (None, "", device_id) for key in ("devId", "gwId")):
+                raise UpdateFailed(translation_domain=DOMAIN, translation_key="lan_response")
+            dps = packet.get("dps", {})
+            if not isinstance(dps, dict):
+                break
+            if on_report is not None:
+                on_report(dps)
+            frames = lan.raw_recv
+            if frames and frames[-1].cmd == command_types.DP_QUERY_NEW and STATUS_KEYS <= dps.keys():
+                return dps
+            # Read past unsolicited reports before sending another query.
+            packet = lan.receive()
+        lan.close()
+    raise UpdateFailed(translation_domain=DOMAIN, translation_key="lan_response")
+
+
+def verify_address(device_id, host, local_key):
+    """After the user's confirmation, verify LAN 3.5 with a status read only."""
+    initial = None
+
+    def remember(dps):
+        nonlocal initial
+        if isinstance(dps.get("223"), str):
+            initial = (host, dps["223"], datetime.now(timezone.utc).isoformat())
+
+    lan = connect_lan(device_id, host, local_key)
+    try:
+        read_status(lan, device_id, remember)
+        return initial
+    finally:
+        lan.close()
+
+
 class FeederCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Serialize LAN access and keep the most recently observed plan packet."""
 
@@ -84,11 +147,17 @@ class FeederCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             update_interval=timedelta(seconds=2), always_update=False,
         )
         self.device_id = device_id
+        self.title = entry.title
         self._lock = asyncio.Lock()
         self._plan = None
-        self._plan_store = Store(hass, 1, f"{DOMAIN}.meal_plan.{entry.entry_id}")
+        self.plan_from_cache = False
+        self._sync_lock = asyncio.Lock()
+        self._startup_task = None
+        self._closed = False
+        self.plan_status = "waiting"
+        self.plan_checked_at = None
+        self._plan_store = _plan_store(hass, entry)
         self._pending_plan = None
-        self._plan_format_unknown = False
         self._entry = entry
         self._host = entry.data["host"]
         self._local_key = local_key
@@ -96,22 +165,82 @@ class FeederCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._lan = self._connect(self._host)
 
     def _connect(self, host):
-        lan = tinytuya.Device(
-            self.device_id, host, self._local_key,
-            version=3.5, connection_timeout=1.5, persist=True,
+        return connect_lan(self.device_id, host, self._local_key)
+
+    @property
+    def cloud_enabled(self):
+        opts = self._entry.options
+        return bool(opts.get("client_id") and opts.get("client_secret"))
+
+    def start_plan_sync(self):
+        self._startup_task = self._entry.async_create_task(
+            self.hass, self.async_refresh_plan(), "Read Tuya meal plan"
         )
-        lan.set_socketRetryLimit(1)
-        lan.set_socketRetryDelay(0.15)
-        return lan
+
+    async def async_refresh_plan(self, *, manual=False):
+        """No network access under the LAN lock. Compare timestamps after GET."""
+        if not self.cloud_enabled:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="disabled")
+        if self._sync_lock.locked():
+            if manual:
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="busy")
+            return
+        async with self._sync_lock:
+            if self._closed:
+                return
+            self.plan_status = "syncing"
+            self.async_update_listeners()
+            try:
+                opts = self._entry.options
+                plan = await async_fetch_plan(
+                    async_get_clientsession(self.hass), self.device_id,
+                    opts["client_id"], opts["client_secret"],
+                )
+                async with self._lock:
+                    if self._closed:
+                        return
+                    await self._async_save_reported_plan()
+                    if self._plan:
+                        old = datetime.fromisoformat(self._plan["received_at"])
+                        new = datetime.fromisoformat(plan["received_at"])
+                        if new < old:
+                            raise PlanError("older_report")
+                    await self._plan_store.async_save(plan)
+                    self._plan = plan
+                    self.plan_from_cache = False
+                    self.data = self._snapshot(self.data or {})
+                    self.plan_status = "synced"
+            except (PlanError, OSError) as err:
+                self.plan_status = str(err) if isinstance(err, PlanError) else "storage"
+                if manual:
+                    raise HomeAssistantError(
+                        translation_domain=DOMAIN, translation_key=self.plan_status
+                    ) from None
+            finally:
+                if not self._closed:
+                    self.plan_checked_at = datetime.now(timezone.utc)
+                    # A cloud response must never mark offline LAN controls available.
+                    self.async_update_listeners()
 
     async def async_close(self):
+        self._closed = True
+        if self._startup_task and not self._startup_task.done():
+            self._startup_task.cancel()
+            await asyncio.gather(self._startup_task, return_exceptions=True)
         async with self._lock:
             await self.hass.async_add_executor_job(self._lan.close)
 
     async def _async_setup(self):
         stored = await self._plan_store.async_load()
         if isinstance(stored, dict) and decode_meal_plan(stored.get("payload")) is not None:
-            self._plan = stored
+            try:
+                stamp = datetime.fromisoformat(stored["received_at"])
+            except (KeyError, TypeError, ValueError):
+                return
+            if stamp.tzinfo is not None:
+                self._plan = stored
+                self.plan_from_cache = True
+                self.plan_status = "cached"
 
     def _read_status(self):
         try:
@@ -120,16 +249,13 @@ class FeederCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if monotonic() < self._next_discovery:
                 raise
             try:
-                devices = scanner.devices(
-                    scantime=DISCOVERY_SECONDS, color=False, poll=False,
-                    byID=True, show_timer=False, wantids=[self.device_id], tuyadevices=[],
-                )
+                devices = scan_addresses([self.device_id])
             except OSError as err:
-                raise UpdateFailed("无法监听喂食器的局域网广播") from err
+                raise UpdateFailed(translation_domain=DOMAIN, translation_key="broadcast") from err
             finally:
                 self._next_discovery = monotonic() + DISCOVERY_INTERVAL
 
-            host = devices.get(self.device_id, {}).get("ip")
+            host = devices.get(self.device_id)
             if not host or host == self._host:
                 raise
 
@@ -147,39 +273,32 @@ class FeederCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return dps
 
     def _query_status(self, lan):
-        for _ in range(2):
-            packet = lan.status()
-            for _ in range(5):
-                dps = (packet or {}).get("dps", {})
-                self._remember_plan(dps)
-                frames = lan.raw_recv
-                if frames and frames[-1].cmd == command_types.DP_QUERY_NEW and STATUS_KEYS <= dps.keys():
-                    return dps
-                if not packet or "Err" in packet:
-                    break
-                # Read past unsolicited reports before sending another query.
-                packet = lan.receive()
-            lan.close()
-        raise UpdateFailed("喂食器未返回完整的局域网状态")
+        return read_status(lan, self.device_id, self._remember_plan)
+
+    def seed_plan(self, payload, timestamp):
+        self._pending_plan = payload
+        self._pending_plan_at = timestamp
 
     def _remember_plan(self, dps):
         if isinstance(dps.get("223"), str):
-            self._pending_plan = dps["223"]
-            self._pending_plan_at = datetime.now(timezone.utc).isoformat()
+            self.seed_plan(dps["223"], datetime.now(timezone.utc).isoformat())
 
     async def _async_save_reported_plan(self):
         if self._pending_plan is None:
             return
         payload = self._pending_plan
-        self._plan_format_unknown = decode_meal_plan(payload) is None
-        if not self._plan_format_unknown:
-            plan = {"payload": payload, "received_at": self._pending_plan_at}
+        if decode_meal_plan(payload) is not None:
+            plan = {"payload": payload, "received_at": self._pending_plan_at, "source": "lan"}
             await self._plan_store.async_save(plan)
             self._plan = plan
+            self.plan_from_cache = False
+            self.plan_status = "synced"
+        else:
+            self.plan_status = "invalid_plan"
         self._pending_plan = None
 
     def _snapshot(self, dps):
-        return {**dps, "meal_plan": self._plan, "meal_plan_format_unknown": self._plan_format_unknown}
+        return {**dps, "meal_plan": self._plan}
 
     async def _async_update_data(self):
         async with self._lock:
@@ -202,14 +321,14 @@ class FeederCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 return
             if dp in {"155", "164", "185"}:
                 if status.get("172") != "0":
-                    raise HomeAssistantError("请先切到手动模式")
+                    raise HomeAssistantError(translation_domain=DOMAIN, translation_key="manual")
             if dp == "185" or (dp in {"155", "164"} and value is True):
                 if status.get("155") is not False:
-                    raise HomeAssistantError("请先关闭电子盖")
+                    raise HomeAssistantError(translation_domain=DOMAIN, translation_key="lid")
                 if str(status.get("170")) != status.get("185"):
-                    raise HomeAssistantError("请等转盘到位后再操作")
+                    raise HomeAssistantError(translation_domain=DOMAIN, translation_key="moving")
             if dp == "172" and value == "1" and status.get("155") is not False:
-                raise HomeAssistantError("请先关闭电子盖，再切到智能模式")
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="smart")
             await self._async_write_dp(dp, value)
             if dp == "172":
                 # Read the mode on a fresh connection before publishing it to the dashboard.
@@ -221,13 +340,13 @@ class FeederCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         self.async_set_updated_data(self._snapshot(status))
                         return
                 self.async_set_updated_data(self._snapshot(status))
-                raise HomeAssistantError("喂食器尚未回报所选模式，请查看当前状态后再试")
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="mode")
         await self.async_request_refresh()
 
     async def _async_write_dp(self, dp, value, *, nowait=False):
         reply = await self.hass.async_add_executor_job(self._lan.set_value, dp, value, nowait)
         if reply and "Err" in reply:
-            raise HomeAssistantError("喂食器未确认指令，请查看当前状态后再试")
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="command")
         self._remember_plan((reply or {}).get("dps", {}))
 
     async def async_step_camera(self, direction):

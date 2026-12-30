@@ -1,20 +1,301 @@
 {
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
-        "title": "Furdear Europa Pro",
-        "description": "Set up the official Tuya integration first. Enter the local address of your Europa Pro.",
+        "title": "Choose a feeder",
+        "description": "Select a paired Europa Pro. The suffix distinguishes devices with the same name.",
         "data": {
-          "host": "Feeder IPv4 address"
+          "device_id": "Feeder"
+        }
+      },
+      "confirm": {
+        "title": "Add {name}?",
+        "description": "Found {name} at {host}. Confirm to verify the local connection and add this feeder. Avoid two local controllers for the same device."
+      },
+      "address": {
+        "title": "Find {name}",
+        "description": "Leave the address blank to search for {name} again, or enter its LAN IPv4 address to verify and add it.",
+        "data": {
+          "host": "LAN IPv4 address (optional)"
         }
       }
     },
     "error": {
-      "invalid_host": "Enter a valid IPv4 address.",
-      "device_count": "Exactly one matching Europa Pro must be visible in loaded Tuya entries."
+      "invalid_host": "Enter a local unicast IPv4 address.",
+      "not_found": "No matching broadcast. Check the network, retry or enter the address.",
+      "host_in_use": "Another feeder already uses this address. Check its network settings.",
+      "cannot_connect": "Could not verify this feeder. Check the address, other LAN controllers and Tuya pairing."
     },
     "abort": {
-      "already_configured": "This feeder is already configured."
+      "already_configured": "The matching feeder is already configured or ignored.",
+      "not_paired": "No matching Europa Pro found. Pair the device and load the official Tuya integration first.",
+      "no_local_key": "Tuya has not provided the local key. Reload the official Tuya integration."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Cloud meal plans",
+        "description": "Optional. Only for Tuya China projects. Supply both fields when enabling or replacing credentials. Leave both blank to keep them. Disabling removes stored credentials. Saving changes reloads this integration.",
+        "data": {
+          "cloud_enabled": "Enable read-only schedule queries",
+          "client_id": "Access ID",
+          "client_secret": "Access Secret"
+        }
+      }
+    },
+    "error": {
+      "cloud_auth": "Check the project credentials, region and API permissions.",
+      "cloud_query": "Tuya rejected the query. Check the device link and IoT Core eligibility.",
+      "invalid_plan": "Unrecognized or empty report. Check the schedule in the app.",
+      "cloud_unavailable": "Could not reach Tuya. Try again later.",
+      "credentials": "Enter both the Access ID and Access Secret."
+    }
+  },
+  "exceptions": {
+    "cloud_auth": {
+      "message": "Check the project credentials, region and API permissions."
+    },
+    "cloud_query": {
+      "message": "Tuya rejected the query. Check the device link and IoT Core eligibility."
+    },
+    "invalid_plan": {
+      "message": "Unrecognized or empty report. Check the schedule in the app."
+    },
+    "cloud_unavailable": {
+      "message": "Could not reach Tuya. Try again later."
+    },
+    "no_plan": {
+      "message": "No schedule found in the shadow or the last 24 hours of reports."
+    },
+    "storage": {
+      "message": "Failed to save the meal plan."
+    },
+    "older_report": {
+      "message": "The cloud report is older. Kept the newer local copy."
+    },
+    "busy": {
+      "message": "A refresh is already running."
+    },
+    "disabled": {
+      "message": "Enable cloud plan queries in the integration options first."
+    },
+    "manual": {
+      "message": "Select manual mode first."
+    },
+    "lid": {
+      "message": "Close the electronic lid first."
+    },
+    "moving": {
+      "message": "Wait for the tray to reach its target."
+    },
+    "smart": {
+      "message": "Close the lid before switching to smart mode."
+    },
+    "mode": {
+      "message": "Mode change not confirmed. Check the device before retrying."
+    },
+    "command": {
+      "message": "Command not confirmed. Check device status before retrying."
+    },
+    "tuya": {
+      "message": "The Tuya integration is unavailable."
+    },
+    "stream": {
+      "message": "Tuya did not return a stream URL."
+    },
+    "option": {
+      "message": "Unknown option."
+    },
+    "tuya_setup": {
+      "message": "The Tuya integration has not loaded this feeder yet."
+    },
+    "lan_key": {
+      "message": "Tuya has not provided local connection details yet."
+    },
+    "broadcast": {
+      "message": "Could not listen for LAN broadcasts."
+    },
+    "lan_response": {
+      "message": "No complete LAN response from the feeder."
+    }
+  },
+  "entity": {
+    "select": {
+      "feeding_mode": {
+        "name": "Feeding mode",
+        "state": {
+          "manual": "Manual",
+          "smart": "Smart"
+        }
+      },
+      "target_tray": {
+        "name": "Target tray",
+        "state": {
+          "tray_1": "Tray 1",
+          "tray_2": "Tray 2",
+          "tray_3": "Tray 3",
+          "tray_4": "Tray 4",
+          "tray_5": "Tray 5"
+        }
+      },
+      "night_vision": {
+        "name": "Night vision",
+        "state": {
+          "auto": "Auto",
+          "off": "Off",
+          "on": "On"
+        }
+      },
+      "motion_sensitivity": {
+        "name": "Motion sensitivity",
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "record_mode": {
+        "name": "Recording mode",
+        "state": {
+          "event": "Event",
+          "continuous": "Continuous"
+        }
+      }
+    },
+    "button": {
+      "camera_left": {
+        "name": "Pan left"
+      },
+      "camera_right": {
+        "name": "Pan right"
+      },
+      "refresh_plan": {
+        "name": "Refresh meal plan"
+      }
+    },
+    "number": {
+      "camera_volume": {
+        "name": "Camera volume"
+      }
+    },
+    "switch": {
+      "cooling": {
+        "name": "Cooling"
+      },
+      "heating": {
+        "name": "Manual heating"
+      },
+      "feeding_lid": {
+        "name": "Electronic lid"
+      },
+      "camera_flip": {
+        "name": "Flip image"
+      },
+      "camera_watermark": {
+        "name": "Timestamp"
+      },
+      "camera_privacy": {
+        "name": "Camera privacy"
+      },
+      "motion_detection": {
+        "name": "Motion detection"
+      },
+      "sd_recording": {
+        "name": "SD recording"
+      }
+    },
+    "binary_sensor": {
+      "lid_open": {
+        "name": "Lid"
+      },
+      "tray_moving": {
+        "name": "Tray moving"
+      }
+    },
+    "sensor": {
+      "current_tray": {
+        "name": "Current tray",
+        "state": {
+          "tray_1": "Tray 1",
+          "tray_2": "Tray 2",
+          "tray_3": "Tray 3",
+          "tray_4": "Tray 4",
+          "tray_5": "Tray 5"
+        }
+      },
+      "sd_status": {
+        "name": "SD card status",
+        "state": {
+          "normal": "Normal",
+          "error": "Error",
+          "full": "Low space",
+          "formatting": "Formatting",
+          "missing": "No card"
+        }
+      },
+      "meal_plan": {
+        "name": "Meal plan",
+        "state_attributes": {
+          "plans": {
+            "name": "Plans"
+          },
+          "last_synced": {
+            "name": "Report time"
+          },
+          "source": {
+            "name": "Source",
+            "state": {
+              "none": "Awaiting report",
+              "cached": "Saved copy",
+              "lan": "LAN report",
+              "shadow": "Tuya device shadow",
+              "history": "Tuya report log"
+            }
+          },
+          "sync_status": {
+            "name": "Sync status",
+            "state": {
+              "waiting": "Waiting",
+              "syncing": "Checking",
+              "synced": "Synced",
+              "cached": "Saved copy",
+              "no_plan": "No schedule found in the shadow or the last 24 hours of reports.",
+              "cloud_auth": "Check the project credentials, region and API permissions.",
+              "cloud_query": "Tuya rejected the query. Check the device link and IoT Core eligibility.",
+              "invalid_plan": "Unrecognized or empty report. Check the schedule in the app.",
+              "cloud_unavailable": "Could not reach Tuya. Try again later.",
+              "older_report": "The cloud report is older. Kept the newer local copy.",
+              "storage": "Failed to save the meal plan."
+            }
+          },
+          "last_cloud_check": {
+            "name": "Last cloud check"
+          },
+          "cloud_enabled": {
+            "name": "Cloud queries enabled"
+          }
+        }
+      },
+      "plan_source": {
+        "name": "Plan source",
+        "state": {
+          "none": "Awaiting report",
+          "cached": "Saved copy",
+          "lan": "LAN report",
+          "shadow": "Tuya device shadow",
+          "history": "Tuya report log"
+        }
+      },
+      "plan_time": {
+        "name": "Plan report time"
+      }
+    },
+    "camera": {
+      "live": {
+        "name": "Live view"
+      }
     }
   }
 }

@@ -2,7 +2,7 @@
 
 [返回说明](../README.md)
 
-表中的 DP 是设备在 Tuya LAN 上报告的编号。ID 采用未重命名的全新 HA 2026.10.4 实例的测试结果。每行表示一个实体。同一 DP 可同时提供开关和只读状态。
+表中的 DP 是设备在 Tuya LAN 上报告的编号。ID 采用未重命名的全新 HA 2026.10.4 实例的测试结果。以下列出单机安装时每台设备的 25 个实体。多台同款时 HA 根据涂鸦名称与设备编号后缀生成各自的实体 ID，请以设备页为准。同一 DP 可同时提供开关和只读状态。
 
 ## 喂食与温控
 
@@ -16,7 +16,19 @@
 | `binary_sensor.furdear_europa_pro_lid_open` | 155 | 同一盖状态，供只读展示和触发器使用 | 只读 |
 | `switch.furdear_europa_pro_cooling` | 173 | 制冷开关，两种模式均可操作 | 读写 |
 | `switch.furdear_europa_pro_heating` | 164 | 手动加热，缺少该点时显示不可用 | 读写 |
-| `sensor.furdear_europa_pro_meal_plan` | 223 | 最近一组计划及接收时间 | 只读 |
+| `sensor.furdear_europa_pro_meal_plan` | 223 | 计划总数、明细和最近报告时间 | 只读 |
+
+## 计划查询
+
+| 实体 ID | 用途 |
+| --- | --- |
+| `button.furdear_europa_pro_refresh_plan` | 仅在配置开发者凭据后可用。一次只允许一个云端查询 |
+| `sensor.furdear_europa_pro_plan_source` | 当前记录的来源，或重载后显示缓存 |
+| `sensor.furdear_europa_pro_plan_time` | HA 时间戳实体，保留原始报告时间 |
+
+自动化中的模式值为 `manual`、`smart`，盘号为 `tray_1` 到 `tray_5`。夜视为 `auto`、`on`、`off`，移动灵敏度为 `low`、`medium`、`high`，录像为 `event`、`continuous`，存储卡状态为 `normal`、`error`、`full`、`formatting`、`missing`。显示标签随 HA 语言变化。早期审阅版使用中文状态值，升级时请更新自动化。
+
+云端使用固定的中国区 HTTPS 地址，调用 `GET /v1.0/token` 后定向读取 `GET /v2.0/cloud/thing/{device_id}/shadow/properties?codes=meal_plan`。缺少有效时间的属性或缺少点位时再查 `GET /v2.1/cloud/thing/{device_id}/report-logs`。只请求 `meal_plan`，取最近 24 小时内返回记录中时间最新的一条。空包或无法解析的最新记录会提示异常，避免以更早的记录冒充最新计划。
 
 ## 摄像头与存储
 

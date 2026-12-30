@@ -16,3 +16,11 @@ tinytuya.json
 snapshot.json
 *.jpg
 *.mp4
+*.pfx
+*.p12
+*.crt
+*.secrets
+*.har
+*.zip
+credentials*.json
+*.jpeg

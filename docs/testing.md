@@ -6,7 +6,8 @@
 
 | 文件 | 重点 |
 | --- | --- |
-| [manifest.json](../custom_components/furdear_europa/manifest.json) 和 [config_flow.py](../custom_components/furdear_europa/config_flow.py) | 确认依赖、产品筛选、单设备限制、IPv4 输入和重复配置处理 |
+| [manifest.json](../custom_components/furdear_europa/manifest.json) 和 [config_flow.py](../custom_components/furdear_europa/config_flow.py) | 确认依赖、单台确认、多台选择、手动地址和重复配置处理 |
+| [discovery.py](../custom_components/furdear_europa/discovery.py) | 核对账号设备去重、DHCP 匹配、UDP 地址查找和重新加载通知 |
 | [__init__.py](../custom_components/furdear_europa/__init__.py) | 核对本地连接、写入前置条件、状态包过滤、重新发现与存储。官方 Tuya 的 runtime_data 接口可能随 HA 版本变化 |
 | [meal_plan.py](../custom_components/furdear_europa/meal_plan.py) 与 [sensor.py](../custom_components/furdear_europa/sensor.py) | 第六字节决定计划预热标志。保留未知时长和原始重复掩码，区分缓存和新上报 |
 | [camera.py](../custom_components/furdear_europa/camera.py) | 临时源续期、HLS 截图超时、RTSP 回退、方向校正。视频地址不应进入日志或仓库 |
@@ -20,11 +21,11 @@
 python -B -m unittest discover -s tests -v
 ```
 
-覆盖多条计划、禁用标志、损坏或截断的报文、范围错误和未知预热时长。输入是合成数据。
+覆盖清单、文档链接、产品标识检查、双语字段、图标、多条计划、禁用标志、损坏或截断的报文、范围错误和未知预热时长。输入是合成数据。
 
 ## 隔离的 Home Assistant 测试
 
-[ha_smoke.py](../tests/ha_smoke.py) 在临时配置目录创建 HA 实例。它替换设备查找和 LAN 连接，使用保留的文档示例地址。测试不需要真实账号、配置目录或摄像头。
+[ha_smoke.py](../tests/ha_smoke.py) 在临时配置目录创建 HA 实例。它使用 HA 的配置流程和 DHCP 匹配器，模拟 Tuya 账号、UDP 广播和 LAN 连接，使用保留的文档示例地址。测试不需要真实账号、配置目录或摄像头。
 
 可在装有 HA Core 2026.10.4、TinyTuya 1.21.1 和相应依赖的独立环境执行 `python tests/ha_smoke.py`，不要运行在生产配置目录里。下面的容器示例适用于 POSIX shell，需事先准备好 HA 镜像和匹配的 TinyTuya wheel。挂载项目和 wheel 时均为只读，不挂载运行中的 HA 数据。
 
@@ -39,17 +40,28 @@ docker run --rm --network none \
 
 | 检查 | 预期结果 |
 | --- | --- |
-| 配置表单、设备和实体注册 | 非法地址被拒绝，一个设备下有 22 个预期 ID，初次加载无控制写入 |
+| 配置表单、设备和实体注册 | 非法地址被拒绝，一个设备下有 25 个预期 ID，初次加载无控制写入 |
+| 自动发现与多台配对 | [发现测试](../tests/discovery_cases.py) 覆盖 DHCP 事件、涂鸦晚加载、同名设备、共享设备、重复确认和手填兜底 |
+| 两台喂食器 | 共 50 个实体，两个设备 ID 和两份计划缓存。第二台的制冷指令不会发送给第一台 |
+| 错误地址 | 不保存错误设备的状态，不允许复用被占用的 IP。未确认前没有建立控制连接 |
 | 智能模式、转盘移动、电子盖打开 | 非法操作均被拦截，没有发出相应写入 |
 | 合法动作 | 模拟制冷、模式、选盘、开关电子盖、开关手动加热按顺序写入 |
 | 摄像头 | 左转服务发送方向和停止，模拟 HLS 超时后选择 RTSP |
 | 直播重连 | 模拟旧流重试，先结束旧任务，再更新地址。健康的流在复用期内不重复申请 |
 | 地址变化 | 不接受错误应答，完整应答后才保存新地址 |
 | 计划 | 收到不支持的格式时保留上次可解析计划，重载后可从缓存恢复 |
-| 卸载 | 正常卸载配置项 |
+| 卸载 | 正常卸载配置项，移除时清理缓存 |
 
 ## 实机对照范围
 
 隔离测试验证实体注册和程序分支。它无法证明特定固件是否支持云视频、实际解码分辨率、机械动作、全部录像模式或断电后的网络表现。后续可在同一时间对照 App、官方 Tuya 和本地实体的只读状态，先核对制冷和模式，再核对计划标志与同步时间。请勿让两套自动化同时向同一台设备发指令。
 
-当前版本尚无多台同款选择器、完整英文实体翻译、计划删除报文确认或官方发布验证。未选择开源许可证，公开发布前应由仓库所有者确定授权条款。
+同名多机测试使用两台模拟设备，尚未在真实双机网络验证 DHCP 指纹及广播到达率。计划删除的空报文、中国以外地区的云端接口和正式 HACS 收录尚未验证。
+
+## 云端和发布检查
+
+- [云端查询](../custom_components/furdear_europa/cloud.py) 使用单独的开发者项目密钥。[模拟响应测试](../tests/cloud_cases.py) 仅使用虚构的凭据和计划，不需要真实设备。
+- 在涂鸦 API 调试台验证了定向影子查询与 v2.1 上报日志。HA 测试覆盖模拟的鉴权、响应筛选、无报告、超时、凭据错误、不可识别的内容、旧记录保护和关闭云端后的重载。三个 GET 请求的签名已使用合成样本对照 TinyTuya 验证。仍未使用真实开发者密钥从 HA 端发起请求。
+- 本地实例只监听回环端口 18129。模拟设备与所有测试存储随临时目录销毁。
+- [GitHub Actions](../.github/workflows/validate.yml) 执行包检查、Hassfest、HACS 校验和禁网 HA 安装测试。首次提交后要检查所有任务结果，尤其是 GitHub 的仓库描述、主题和 Issues 设置。此工作流没有发布步骤。
+- [MIT 许可证](../LICENSE) 覆盖本仓库代码。请勿提交 `.storage`、访问令牌、真实设备编号、局域网密钥、调试台请求或摄像头影像。

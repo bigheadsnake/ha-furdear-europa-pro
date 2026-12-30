@@ -8,8 +8,8 @@ from .entity import FeederEntity
 async def async_setup_entry(hass, entry, async_add_entities):
     coordinator = entry.runtime_data
     async_add_entities([
-        LidState(coordinator, "lid_open", "电子盖状态", "155", "mdi:tray"),
-        TrayMoving(coordinator, "tray_moving", "转盘未到位", "170", "mdi:rotate-right"),
+        LidState(coordinator, "lid_open", "155", "mdi:tray"),
+        TrayMoving(coordinator, "tray_moving", "170", "mdi:rotate-right"),
     ])
 
 

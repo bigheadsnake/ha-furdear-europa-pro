@@ -10,7 +10,7 @@ from homeassistant.components.stream import Orientation
 from homeassistant.exceptions import HomeAssistantError
 from tuya_sharing.customerapi import ApiRequestException
 
-from . import device_info, matching_devices
+from . import DOMAIN, device_info, matching_devices
 
 STREAM_REUSE_SECONDS = 30
 VISIBLE_FRAME = (
@@ -29,21 +29,22 @@ SNAPSHOT_FILTERS = {
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities([FeederCamera(entry.unique_id)])
+    async_add_entities([FeederCamera(entry.unique_id, entry.title)])
 
 
 class FeederCamera(Camera):
     _attr_supported_features = CameraEntityFeature.STREAM
-    _attr_name = "耐宠直播"
+    _attr_has_entity_name = True
+    _attr_translation_key = "live"
     suggested_object_id = "live"
     _attr_brand = "Furdear"
     _attr_model = "Europa Pro"
 
-    def __init__(self, device_id):
+    def __init__(self, device_id, title="Furdear Europa Pro"):
         super().__init__()
         self._device_id = device_id
         self._attr_unique_id = f"{device_id}_live"
-        self._attr_device_info = device_info(device_id)
+        self._attr_device_info = device_info(device_id, title)
         self._source_lock = asyncio.Lock()
         self._hls_source_at = 0.0
 
@@ -59,7 +60,7 @@ class FeederCamera(Camera):
 
     async def _allocate_stream(self, protocol):
         if not (pair := matching_devices(self.hass).get(self._device_id)):
-            raise HomeAssistantError("涂鸦集成当前不可用")
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="tuya")
         manager, _ = pair
         return await self.hass.async_add_executor_job(
             manager.get_device_stream_allocate, self._device_id, protocol
@@ -78,7 +79,7 @@ class FeederCamera(Camera):
                 async with asyncio.timeout(10):
                     source = await self.stream_source()
                 if not source:
-                    raise HomeAssistantError("涂鸦暂时没有返回直播地址")
+                    raise HomeAssistantError(translation_domain=DOMAIN, translation_key="stream")
                 if not stream.available:
                     # A worker sleeping in retry backoff can exit on update_source
                     # and remove a newly registered HLS provider. Finish it first.

@@ -10,6 +10,44 @@
     "stream",
     "tuya"
   ],
+  "dhcp": [
+    {
+      "hostname": "tuya*"
+    },
+    {
+      "macaddress": "105A17*"
+    },
+    {
+      "macaddress": "10D561*"
+    },
+    {
+      "macaddress": "1869D8*"
+    },
+    {
+      "macaddress": "381F8D*"
+    },
+    {
+      "macaddress": "508A06*"
+    },
+    {
+      "macaddress": "68572D*"
+    },
+    {
+      "macaddress": "708976*"
+    },
+    {
+      "macaddress": "7CF666*"
+    },
+    {
+      "macaddress": "84E342*"
+    },
+    {
+      "macaddress": "D4A651*"
+    },
+    {
+      "macaddress": "D81F12*"
+    }
+  ],
   "documentation": "https://github.com/bigheadsnake/ha-furdear-europa-pro",
   "integration_type": "device",
   "iot_class": "local_polling",

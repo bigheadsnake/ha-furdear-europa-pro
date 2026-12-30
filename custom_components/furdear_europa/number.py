@@ -7,7 +7,7 @@ from .entity import FeederEntity
 
 async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities([
-        CameraVolume(entry.runtime_data, "camera_volume", "摄像头音量", "240", "mdi:volume-high"),
+        CameraVolume(entry.runtime_data, "camera_volume", "240", "mdi:volume-high"),
     ])
 
 

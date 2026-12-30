@@ -1,0 +1,49 @@
+name: Validate integration
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: python -B -m unittest discover -s tests -v
+      - uses: home-assistant/actions/hassfest@master
+  hacs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: hacs/action@main
+        with:
+          category: integration
+  home-assistant:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare the simulator dependencies
+        run: |
+          python3 -m pip download --no-deps --only-binary=:all: --dest "$RUNNER_TEMP/wheels" tinytuya==1.21.1
+      - name: Install into disposable HA and exercise the integration offline
+        run: |
+          docker run --rm --network none --workdir /tmp \
+            -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/wheels:/wheels:ro" \
+            --entrypoint sh ghcr.io/home-assistant/home-assistant:2026.10.4 \
+            -c 'uv pip install --offline --no-deps --python "$(command -v python)" /wheels/tinytuya-*.whl && python -B /src/tests/ha_smoke.py'

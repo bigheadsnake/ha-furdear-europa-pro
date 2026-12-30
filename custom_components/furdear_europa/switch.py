@@ -5,14 +5,14 @@ from homeassistant.components.switch import SwitchEntity
 from .entity import FeederEntity
 
 SWITCHES = (
-    ("cooling", "制冷开关", "173", "mdi:snowflake"),
-    ("heating", "手动加热", "164", "mdi:fire"),
-    ("feeding_lid", "电子盖", "155", "mdi:tray"),
-    ("camera_flip", "画面翻转", "103", "mdi:flip-vertical"),
-    ("camera_watermark", "时间水印", "104", "mdi:clock-outline"),
-    ("camera_privacy", "摄像头隐私模式", "105", "mdi:shield-eye-outline"),
-    ("motion_detection", "移动侦测", "134", "mdi:motion-sensor"),
-    ("sd_recording", "SD 卡录像设置", "150", "mdi:micro-sd"),
+    ("cooling", "173", "mdi:snowflake"),
+    ("heating", "164", "mdi:fire"),
+    ("feeding_lid", "155", "mdi:tray"),
+    ("camera_flip", "103", "mdi:flip-vertical"),
+    ("camera_watermark", "104", "mdi:clock-outline"),
+    ("camera_privacy", "105", "mdi:shield-eye-outline"),
+    ("motion_detection", "134", "mdi:motion-sensor"),
+    ("sd_recording", "150", "mdi:micro-sd"),
 )
 
 
