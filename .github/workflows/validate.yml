@@ -49,4 +49,4 @@ jobs:
           docker run --rm --network "$network" --workdir /tmp \
             -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/wheels:/wheels:ro" \
             --entrypoint sh ghcr.io/home-assistant/home-assistant:2026.10.4 \
-            -c 'uv pip install --offline --no-deps --python "$(command -v python)" /wheels/tinytuya-*.whl && python -B /src/tests/ha_smoke.py'
+            -c 'uv pip install --offline --no-deps --python "$(command -v python)" /wheels/tinytuya-*.whl && python -B /src/tests/ha_smoke.py && python -B /src/tests/startup_cases.py'

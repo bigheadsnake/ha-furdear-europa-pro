@@ -19,7 +19,7 @@ from tinytuya.core import command_types
 
 from .cloud import PlanError, async_fetch_plan
 from .discovery import (
-    DOMAIN, MODEL, get_discovery, matching_devices, scan_addresses, start_discovery,
+    DOMAIN, MODEL, WATCH_ID, get_discovery, matching_devices, scan_addresses, start_discovery,
 )
 from .meal_plan import decode_meal_plan
 
@@ -36,7 +36,8 @@ _LOGGER = logging.getLogger(__name__)
 
 async def async_setup(hass, config):
     """Offer other feeders on startup or when Tuya loads after us."""
-    start_discovery(hass)
+    if DOMAIN in config:
+        start_discovery(hass)
     return True
 
 
@@ -50,6 +51,9 @@ def device_info(device_id, title=MODEL):
 
 
 async def async_setup_entry(hass, entry):
+    if entry.unique_id == WATCH_ID:
+        start_discovery(hass, entry)
+        return True
     if not (pair := matching_devices(hass).get(entry.unique_id)):
         raise ConfigEntryNotReady(translation_domain=DOMAIN, translation_key="tuya_setup")
     _, device = pair
@@ -63,6 +67,7 @@ async def async_setup_entry(hass, entry):
         await coordinator.async_config_entry_first_refresh()
         entry.runtime_data = coordinator
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        start_discovery(hass, entry)
         if coordinator.cloud_enabled:
             coordinator.start_plan_sync()
     except BaseException:
@@ -72,6 +77,8 @@ async def async_setup_entry(hass, entry):
 
 
 async def async_unload_entry(hass, entry):
+    if entry.unique_id == WATCH_ID:
+        return True
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         return False
     await entry.runtime_data.async_close()
@@ -86,7 +93,8 @@ def _plan_store(hass, entry):
 
 async def async_remove_entry(hass, entry):
     """Forget the schedule when the user removes the integration."""
-    await _plan_store(hass, entry).async_remove()
+    if entry.unique_id != WATCH_ID:
+        await _plan_store(hass, entry).async_remove()
 
 
 def connect_lan(device_id, host, local_key):

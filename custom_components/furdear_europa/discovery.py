@@ -20,6 +20,7 @@ DISCOVERY_SECONDS = 8
 CACHE_SECONDS = 15
 _SCAN_LOCK = Lock()
 _KEY = f"{DOMAIN}.discovery"
+WATCH_ID = "furdear:discovery"  # Reserved, never a physical Tuya device ID.
 
 
 def matching_devices(hass):
@@ -106,6 +107,9 @@ class FeederDiscovery:
         self._addresses = {}
         # Pairing can consume a one-off DP 223 before the coordinator connects.
         self.initial_reports = {}
+        self._subscriptions = []
+        self._owners = set()
+        self._generation = 0
 
     async def addresses(self, ids, *, retry=False):
         if not ids:
@@ -123,7 +127,10 @@ class FeederDiscovery:
             return {key: ip for key, ip in self._addresses.items() if key in ids}
 
     async def async_suggest(self, hass):
-        """Offer a confirmation card for each paired, visible, unconfigured unit."""
+        """Only offer devices paired with Tuya. Address discovery can be retried."""
+        generation = self._generation
+        if not self._subscriptions:
+            return
         pending = {
             item["context"].get("unique_id")
             for item in hass.config_entries.flow.async_progress_by_handler(DOMAIN)
@@ -131,10 +138,14 @@ class FeederDiscovery:
         candidates = _unconfigured(hass) - pending
         if not candidates:
             return
-        for key, host in (await self.addresses(candidates)).items():
+        addresses = await self.addresses(candidates)
+        if generation != self._generation:
+            return
+        # The account or the user's decision may have changed during the UDP window.
+        for key in sorted(candidates & _unconfigured(hass)):
             discovery_flow.async_create_flow(
                 hass, DOMAIN, {"source": config_entries.SOURCE_INTEGRATION_DISCOVERY},
-                {"device_id": key, "host": host},
+                {"device_id": key, "host": addresses.get(key)},
             )
 
     @callback
@@ -157,21 +168,42 @@ class FeederDiscovery:
         )
 
     @callback
-    def listen(self):
-        async_dispatcher_connect(
-            self.hass, config_entries.SIGNAL_CONFIG_ENTRY_CHANGED, self._entry_changed
-        )
-        self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, self._device_added)
+    def listen(self, owner=None):
+        if owner is not None:
+            self._owners.add(owner)
+        if self._subscriptions:
+            return
+        self._subscriptions = [
+            async_dispatcher_connect(
+                self.hass, config_entries.SIGNAL_CONFIG_ENTRY_CHANGED, self._entry_changed
+            ),
+            self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, self._device_added),
+        ]
+
+    @callback
+    def release(self, owner):
+        self._owners.discard(owner)
+        if self._owners:
+            return
+        self._generation += 1
+        for unsubscribe in self._subscriptions:
+            unsubscribe()
+        self._subscriptions.clear()
+        self._until = 0.0
 
 
 @callback
 def get_discovery(hass):
     if _KEY not in hass.data:
-        listener = hass.data[_KEY] = FeederDiscovery(hass)
-        listener.listen()
+        hass.data[_KEY] = FeederDiscovery(hass)
     return hass.data[_KEY]
 
 
 @callback
-def start_discovery(hass):
-    async_at_start(hass, get_discovery(hass).async_suggest)
+def start_discovery(hass, entry=None):
+    finder = get_discovery(hass)
+    owner = entry.entry_id if entry else "yaml"
+    finder.listen(owner)
+    if entry:
+        entry.async_on_unload(lambda: finder.release(owner))
+    async_at_start(hass, finder.async_suggest)

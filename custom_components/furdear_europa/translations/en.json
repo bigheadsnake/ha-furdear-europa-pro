@@ -19,6 +19,10 @@
         "data": {
           "host": "LAN IPv4 address (optional)"
         }
+      },
+      "watch": {
+        "title": "Enable automatic discovery?",
+        "description": "No matching feeder is available yet. Confirm and then add or reload the official Tuya integration. Discovery persists across restarts and checks for feeders when Tuya loads or registers devices. This entry has no control entities. Each feeder needs separate confirmation before a local connection is opened."
       }
     },
     "error": {
@@ -30,7 +34,8 @@
     "abort": {
       "already_configured": "The matching feeder is already configured or ignored.",
       "not_paired": "No matching Europa Pro found. Pair the device and load the official Tuya integration first.",
-      "no_local_key": "Tuya has not provided the local key. Reload the official Tuya integration."
+      "no_local_key": "Tuya has not provided the local key. Reload the official Tuya integration.",
+      "watch_exists": "Discovery is already configured. Make sure the entry is enabled and the official Tuya integration lists your feeder."
     }
   },
   "options": {

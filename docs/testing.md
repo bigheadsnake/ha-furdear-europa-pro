@@ -30,11 +30,15 @@ python -B -m unittest discover -s tests -v
 可在装有 HA Core 2026.10.4、TinyTuya 1.21.1 和相应依赖的独立环境执行 `python tests/ha_smoke.py`，不要运行在生产配置目录里。下面的容器示例适用于 POSIX shell，需事先准备好 HA 镜像和匹配的 TinyTuya wheel。挂载项目和 wheel 时均为只读，不挂载运行中的 HA 数据。
 
 ```sh
-docker run --rm --network none \
+network=$(docker network create --internal "furdear-test-$$")
+trap 'docker network rm "$network"' EXIT
+docker run --rm --network "$network" --workdir /tmp \
   -v "$PWD:/src:ro" -v "$WHEELS:/wheels:ro" \
   --entrypoint sh ghcr.io/home-assistant/home-assistant:2026.10.4 \
-  -c 'uv pip install --offline --no-deps --python "$(command -v python)" /wheels/tinytuya-1.21.1-*.whl && python /src/tests/ha_smoke.py'
+  -c 'uv pip install --offline --no-deps --python "$(command -v python)" /wheels/tinytuya-1.21.1-*.whl && python -B /src/tests/ha_smoke.py && python -B /src/tests/startup_cases.py'
 ```
+
+[重启测试](../tests/startup_cases.py) 使用同一临时配置目录启动两个独立 HA 进程。第一次通过空表单保存发现条目，第二次加载官方 Tuya 集成，模拟 SDK 初始化及广播。用例检查无 DHCP 时的发现、广播缺失、留空重试、重载、删除、其他型号过滤及确认前零连接。容器使用内部网络给 Zeroconf 提供组播接口。
 
 运行前将 `WHEELS` 指向包含该 wheel 的目录。脚本使用 Python 断言，请勿启用 `-O`。
 

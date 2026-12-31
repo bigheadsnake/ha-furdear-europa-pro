@@ -26,8 +26,10 @@ Keep a single LAN controller connected to a feeder. The old test domain and the 
 ## Discovery and multiple feeders
 
 - For a single available feeder, confirm the suggested address. For multiple feeders, confirm each discovery card or select one from the list. The last six characters of the device ID and an extra number when needed help distinguish duplicate names.
-- The first automatic card needs a matching HA DHCP event and a Tuya UDP announcement from the paired device. Network isolation, VLANs and Docker bridge networking can prevent discovery. Allow about eight seconds for lookup. On the fallback form leave the address blank to retry or enter a local IPv4 address.
-- When the integration is loaded, it also checks for new feeders on startup, Tuya login and Tuya device creation. To enable startup discovery before the first entry on networks without DHCP discovery, optionally add a top-level `furdear_europa:` line to `configuration.yaml` and restart.
+- **Furdear first (0.2.0)** — After installation and restart, [open setup](https://my.home-assistant.io/redirect/config_flow_start/?domain=furdear_europa). If no feeder is paired yet, confirm **Enable automatic discovery** once. Then add or reload the official Tuya integration. No YAML, IP or credentials are needed for this listener. It survives restarts and checks paired devices when Tuya loads or registers a device. The listener has zero entities. Each confirmed feeder gets a separate entry.
+- **Tuya first** — A matching DHCP event and UDP announcement can trigger the first card. Without that event, use the setup link once. Downloading the integration alone does not activate it. Existing feeders and the optional YAML startup key from 0.1.0 still work.
+- A matching account device with a local key can be shown even if UDP is blocked. Allow about eight seconds for lookup. On the address form, submit a blank field to retry or enter a private IPv4 address. Check VLAN and Docker network isolation if needed.
+
 - A read-only local status check verifies the address after confirmation. Shared devices are deduplicated by Tuya device ID. Each feeder has its own connection, cache, options and entity IDs. Check the actual IDs in HA before copying automation examples.
 
 ## Operating the feeder

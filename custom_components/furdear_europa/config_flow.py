@@ -10,11 +10,16 @@ from homeassistant.helpers.update_coordinator import UpdateFailed
 
 from . import verify_address
 from .cloud import PlanError, async_fetch_plan
-from .discovery import DOMAIN, display_name, get_discovery, matching_devices, valid_host
+from .discovery import DOMAIN, WATCH_ID, display_name, get_discovery, matching_devices, valid_host
 
 
 class FurdearConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Bind a LAN address to a matching Tuya device."""
+
+    @classmethod
+    @callback
+    def async_supports_options_flow(cls, config_entry):
+        return config_entry.unique_id != WATCH_ID
 
     @staticmethod
     @callback
@@ -34,6 +39,7 @@ class FurdearConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_dhcp(self, discovery_info):
         """A DHCP match is a hint only. Require a matching paired UDP identity."""
         finder = get_discovery(self.hass)
+        finder.listen()  # Also handle a Tuya login after this DHCP event.
         eligible = self._eligible()
         addresses = await finder.addresses(set(eligible))
         matches = [key for key, ip in addresses.items() if ip == discovery_info.ip]
@@ -47,10 +53,9 @@ class FurdearConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(self, user_input=None):
         """Select an account device first. LAN discovery is optional."""
-        get_discovery(self.hass)  # Also notice a later Tuya login.
         devices = matching_devices(self.hass)
-        if not devices:
-            return self.async_abort(reason="not_paired")
+        if not devices and user_input is None:
+            return await self.async_step_watch()
         eligible = self._eligible()
         if not eligible:
             if set(devices) <= self._async_current_ids():
@@ -67,6 +72,15 @@ class FurdearConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return self.async_abort(reason="not_paired")
         return await self._select(key)
 
+    async def async_step_watch(self, user_input=None):
+        """Allow discovery across restarts before Tuya has any paired feeders."""
+        await self.async_set_unique_id(WATCH_ID)
+        if WATCH_ID in self._async_current_ids():
+            return self.async_abort(reason="watch_exists")
+        if user_input is None:
+            return self.async_show_form(step_id="watch", data_schema=vol.Schema({}), last_step=True)
+        return self.async_create_entry(title="Furdear Europa Pro · Auto Discovery", data={})
+
     async def _select(self, key, host=None):
         await self.async_set_unique_id(key)
         self._abort_if_unique_id_configured()
@@ -75,7 +89,7 @@ class FurdearConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return self.async_abort(reason="not_paired")
         self._title = display_name(devices[key][1], devices)
         self.context["title_placeholders"] = {"name": self._title}
-        if host is None:
+        if host is None and self.source != config_entries.SOURCE_INTEGRATION_DISCOVERY:
             addresses = await get_discovery(self.hass).addresses(set(self._eligible()))
             host = addresses.get(key)
         if not host:
