@@ -8,8 +8,7 @@
   "config_flow": true,
   "dependencies": [
     "ffmpeg",
-    "stream",
-    "tuya"
+    "stream"
   ],
   "dhcp": [
     {
@@ -54,7 +53,8 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/bigheadsnake/ha-furdear-europa-pro/issues",
   "requirements": [
-    "tinytuya==1.21.1"
+    "tinytuya==1.21.1",
+    "tuya-device-sharing-sdk==0.2.15"
   ],
-  "version": "0.2.0"
+  "version": "0.3.0"
 }

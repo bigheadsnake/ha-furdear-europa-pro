@@ -32,8 +32,9 @@ async def exercise_discovery(hass, fake_lan):
     }
     other = SimpleNamespace(id="other", product_id="unrelated", local_key="unused")
     manager = SimpleNamespace(device_map={**devices, other.id: other})
-    account = SimpleNamespace(runtime_data=SimpleNamespace(manager=manager))
-    shared = SimpleNamespace(runtime_data=SimpleNamespace(manager=SimpleNamespace(
+    account = SimpleNamespace(unique_id="account:main", entry_id="main", runtime_data=SimpleNamespace(
+        manager=manager, entry=SimpleNamespace(entry_id="main")))
+    shared = SimpleNamespace(unique_id="account:shared", entry_id="shared", runtime_data=SimpleNamespace(manager=SimpleNamespace(
         device_map={a: SimpleNamespace(id=a, product_id=discovery.PRODUCT_ID, local_key="")}
     )))
     accounts = [account, shared]
@@ -51,7 +52,14 @@ async def exercise_discovery(hass, fake_lan):
         return lans[key]
 
     def paired(domain):
-        return accounts if domain == "tuya" else loaded(domain)
+        return [*accounts, *loaded(domain)] if domain == DOMAIN else loaded(domain)
+
+    async def select_paired():
+        menu = await flow.async_init(DOMAIN, context={"source": "user"})
+        if "paired" not in menu["menu_options"]:
+            flow.async_abort(menu["flow_id"])
+            return None
+        return await flow.async_configure(menu["flow_id"], {"next_step_id": "paired"})
 
     async def dhcp(ip):
         info = DhcpServiceInfo(ip=ip, hostname="tuya-test", macaddress="105a17000001")
@@ -70,7 +78,7 @@ async def exercise_discovery(hass, fake_lan):
         assert (await dhcp(ips[a]))["type"] == "abort"
         assert scan.call_count == 0
         accounts.append(shared)
-        assert (await flow.async_init(DOMAIN, context={"source": "user"}))["reason"] == "no_local_key"
+        assert await select_paired() is None
         accounts.insert(0, account)
         assert discovery.matching_devices(hass)[a][1].local_key == "key-" + a
         missing = await dhcp("192.0.2.13")
@@ -81,14 +89,14 @@ async def exercise_discovery(hass, fake_lan):
         assert not any("key" in item for item in params["tuyadevices"])
 
         manager.device_map.pop(b)
-        single = await flow.async_init(DOMAIN, context={"source": "user"})
+        single = await select_paired()
         assert single["step_id"] == "confirm" and not single["data_schema"].schema
         assert single["description_placeholders"]["host"] == ips[a]
         flow.async_abort(single["flow_id"])
         manager.device_map[b] = devices[b]
 
-        choice = await flow.async_init(DOMAIN, context={"source": "user"})
-        assert choice["step_id"] == "user"
+        choice = await select_paired()
+        assert choice["step_id"] == "paired"
         assert set(next(iter(choice["data_schema"].schema.values())).container) == {a, b}
         selected = await flow.async_configure(choice["flow_id"], {"device_id": b})
         assert selected["step_id"] == "confirm"
@@ -114,8 +122,8 @@ async def exercise_discovery(hass, fake_lan):
         finder = discovery.get_discovery(hass)
         # A later Tuya login should offer the second unit without another DHCP event.
         late = config_entries.ConfigEntry(
-            domain="tuya", title="Simulator", data={}, options={}, version=1, minor_version=1,
-            source="user", unique_id="synthetic", discovery_keys={}, subentries_data=(),
+            domain=DOMAIN, title="Simulator", data={}, options={}, version=1, minor_version=1,
+            source="user", unique_id="account:synthetic", discovery_keys={}, subentries_data=(),
             state=config_entries.ConfigEntryState.LOADED,
         )
         async_dispatcher_send(
@@ -133,7 +141,7 @@ async def exercise_discovery(hass, fake_lan):
         assert first["type"] == "create_entry", first
         await hass.async_block_till_done()
         entry_a = first["result"]
-        assert entry_a.unique_id == a and dict(entry_a.data) == {"host": ips[a]}
+        assert entry_a.unique_id == a and dict(entry_a.data) == {"host": ips[a], "account_id": "main", "local_key": "key-" + a}
         assert entry_a.state is config_entries.ConfigEntryState.LOADED
 
         with patch.object(lans[b], "status", return_value={"devId": a, "dps": lans[a].dps}):
@@ -170,8 +178,8 @@ async def exercise_discovery(hass, fake_lan):
         assert not lans[a].writes and not lans[b].writes
         await entry_b.runtime_data.async_set_dp("173", False)
         assert not lans[a].writes and lans[b].writes == [("173", False)]
-        duplicate = await flow.async_init(DOMAIN, context={"source": "user"})
-        assert duplicate["reason"] == "already_configured"
+        duplicate = await select_paired()
+        assert duplicate is None
         assert (await dhcp(ips[a]))["type"] == "abort"
         await finder.async_suggest(hass)
         await hass.async_block_till_done(wait_background_tasks=True)

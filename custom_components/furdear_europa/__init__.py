@@ -8,7 +8,7 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
+from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -17,9 +17,10 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 import tinytuya
 from tinytuya.core import command_types
 
+from .account import Account
 from .cloud import PlanError, async_fetch_plan
 from .discovery import (
-    DOMAIN, MODEL, WATCH_ID, get_discovery, matching_devices, scan_addresses, start_discovery,
+    DOMAIN, MODEL, WATCH_ID, get_discovery, is_account, scan_addresses, start_discovery,
 )
 from .meal_plan import decode_meal_plan
 
@@ -35,7 +36,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup(hass, config):
-    """Offer other feeders on startup or when Tuya loads after us."""
+    """Support the legacy opt-in YAML discovery trigger."""
     if DOMAIN in config:
         start_discovery(hass)
     return True
@@ -54,13 +55,17 @@ async def async_setup_entry(hass, entry):
     if entry.unique_id == WATCH_ID:
         start_discovery(hass, entry)
         return True
-    if not (pair := matching_devices(hass).get(entry.unique_id)):
-        raise ConfigEntryNotReady(translation_domain=DOMAIN, translation_key="tuya_setup")
-    _, device = pair
-    if not device.local_key:
-        raise ConfigEntryNotReady(translation_domain=DOMAIN, translation_key="lan_key")
-    coordinator = FeederCoordinator(hass, entry, device.id, device.local_key)
-    initial = get_discovery(hass).initial_reports.pop(device.id, None)
+    if is_account(entry):
+        account = Account(hass, entry)
+        await account.async_load()
+        entry.runtime_data = account
+        start_discovery(hass, entry)
+        return True
+    if not entry.data.get("local_key"):
+        # Older releases stored only an address. Never import another session.
+        raise ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="lan_key")
+    coordinator = FeederCoordinator(hass, entry, entry.unique_id, entry.data["local_key"])
+    initial = get_discovery(hass).initial_reports.pop(entry.unique_id, None)
     if initial and initial[0] == entry.data["host"]:
         coordinator.seed_plan(initial[1], initial[2])
     try:
@@ -79,6 +84,9 @@ async def async_setup_entry(hass, entry):
 async def async_unload_entry(hass, entry):
     if entry.unique_id == WATCH_ID:
         return True
+    if is_account(entry):
+        await entry.runtime_data.async_close()
+        return True
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         return False
     await entry.runtime_data.async_close()
@@ -93,7 +101,10 @@ def _plan_store(hass, entry):
 
 async def async_remove_entry(hass, entry):
     """Forget the schedule when the user removes the integration."""
-    if entry.unique_id != WATCH_ID:
+    if is_account(entry):
+        if not await Account(hass, entry).async_revoke():
+            _LOGGER.warning("Could not revoke the deleted Europa Pro session. Check access in the Tuya app")
+    elif entry.unique_id != WATCH_ID:
         await _plan_store(hass, entry).async_remove()
 
 
@@ -111,6 +122,8 @@ def read_status(lan, device_id, on_report=None):
     for _ in range(2):
         packet = lan.status()
         for _ in range(5):
+            if isinstance(packet, dict) and str(packet.get("Err")) == "914":
+                raise ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="lan_key")
             if not isinstance(packet, dict) or "Err" in packet:
                 break
             if any(packet.get(key) not in (None, "", device_id) for key in ("devId", "gwId")):

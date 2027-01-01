@@ -29,7 +29,14 @@ class PackageTests(unittest.TestCase):
         manifest = read_json(COMPONENT / "manifest.json")
         self.assertEqual(manifest["domain"], DOMAIN)
         self.assertTrue(manifest["config_flow"])
-        self.assertEqual(manifest["requirements"], ["tinytuya==1.21.1"])
+        self.assertEqual(manifest["requirements"], [
+            "tinytuya==1.21.1", "tuya-device-sharing-sdk==0.2.15",
+        ])
+        self.assertNotIn("tuya", manifest["dependencies"])
+        for module in COMPONENT.glob("*.py"):
+            source = module.read_text(encoding="utf-8")
+            self.assertNotIn("homeassistant.components.tuya", source)
+            self.assertNotRegex(source, r"""async_(?:loaded_)?entries\(["']tuya""")
         self.assertEqual(read_json(ROOT / "hacs.json")["name"], manifest["name"])
         for key in ("codeowners", "documentation", "issue_tracker", "version"):
             self.assertTrue(manifest[key])

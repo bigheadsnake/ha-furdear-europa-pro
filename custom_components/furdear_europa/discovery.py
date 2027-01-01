@@ -8,7 +8,7 @@ from time import monotonic
 
 from homeassistant import config_entries
 from homeassistant.core import callback
-from homeassistant.helpers import device_registry as dr, discovery_flow
+from homeassistant.helpers import discovery_flow
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.start import async_at_start
 from tinytuya import scanner
@@ -23,19 +23,23 @@ _KEY = f"{DOMAIN}.discovery"
 WATCH_ID = "furdear:discovery"  # Reserved, never a physical Tuya device ID.
 
 
-def matching_devices(hass):
+def is_account(entry):
+    return (entry.unique_id or "").startswith("account:")
+
+
+def matching_devices(hass, account_id=None):
     """The account device ID, never the name or IP, identifies a feeder."""
     result = {}
-    for entry in hass.config_entries.async_loaded_entries("tuya"):
-        manager = getattr(entry.runtime_data, "manager", None)
-        if not manager:
+    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+        if not is_account(entry) or (account_id and entry.entry_id != account_id):
             continue
-        for device in manager.device_map.values():
+        account = entry.runtime_data
+        for device in account.manager.device_map.values():
             if device.product_id != PRODUCT_ID or not device.id:
                 continue
             # A shared device can also appear in a second account without a key.
             if device.id not in result or not result[device.id][1].local_key:
-                result[device.id] = (manager, device)
+                result[device.id] = (account, device)
     return result
 
 
@@ -150,15 +154,7 @@ class FeederDiscovery:
 
     @callback
     def _entry_changed(self, change, entry):
-        if entry.domain == "tuya" and entry.state is config_entries.ConfigEntryState.LOADED:
-            self._schedule()
-
-    @callback
-    def _device_added(self, event):
-        if event.data["action"] != "create":
-            return
-        device = dr.async_get(self.hass).async_get(event.data["device_id"])
-        if device and any(domain == "tuya" for domain, _ in device.identifiers):
+        if entry.domain == DOMAIN and is_account(entry) and entry.state is config_entries.ConfigEntryState.LOADED:
             self._schedule()
 
     @callback
@@ -177,7 +173,6 @@ class FeederDiscovery:
             async_dispatcher_connect(
                 self.hass, config_entries.SIGNAL_CONFIG_ENTRY_CHANGED, self._entry_changed
             ),
-            self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, self._device_added),
         ]
 
     @callback

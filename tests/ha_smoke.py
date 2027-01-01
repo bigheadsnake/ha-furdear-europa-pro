@@ -63,18 +63,20 @@ async def exercise(hass):
     device = SimpleNamespace(id="mock-feeder", local_key="synthetic", online=True,
                              product_id=discovery.PRODUCT_ID)
     manager = SimpleNamespace(device_map={device.id: device})
-    account = SimpleNamespace(runtime_data=SimpleNamespace(manager=manager))
+    account = SimpleNamespace(unique_id="account:sim", entry_id="own",
+                              runtime_data=SimpleNamespace(manager=manager, entry=SimpleNamespace(entry_id="own")))
     loaded = hass.config_entries.async_loaded_entries
     lan = FakeLAN()
     with (
         patch.object(type(hass.config_entries), "async_loaded_entries",
-                     side_effect=lambda domain: [account] if domain == "tuya" else loaded(domain)),
+                     side_effect=lambda domain: [account, *loaded(domain)] if domain == DOMAIN else loaded(domain)),
         patch.object(scanner, "devices", return_value={}),
         patch.object(feeder, "connect_lan", return_value=FakeLAN()),
         patch.object(feeder.FeederCoordinator, "_connect", return_value=lan),
     ):
         flow = hass.config_entries.flow
         step = await flow.async_init(DOMAIN, context={"source": "user"})
+        step = await flow.async_configure(step["flow_id"], {"next_step_id": "paired"})
         assert step["step_id"] == "address", step
         retry = await flow.async_configure(step["flow_id"], {})
         assert retry["errors"]["base"] == "not_found"

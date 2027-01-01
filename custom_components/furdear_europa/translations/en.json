@@ -3,6 +3,46 @@
     "flow_title": "{name}",
     "step": {
       "user": {
+        "title": "Add Europa Pro",
+        "menu_options": {
+          "login": "Sign in with Tuya",
+          "manual": "Use a local key",
+          "paired": "Choose a feeder from my linked account"
+        }
+      },
+      "login": {
+        "title": "Sign in with Tuya",
+        "description": "Open Tuya Smart or Smart Life → Me → Settings → Account and Security. Enter the User Code. This creates a separate session for Europa Pro to discover feeders, obtain local keys and request video. Approve only your own login.",
+        "data": {
+          "user_code": "User code"
+        }
+      },
+      "scan": {
+        "title": "Scan to authorize",
+        "description": "Scan with the same app and confirm. Then submit here. If the code expired, select Renew and submit. After login, open the discovered feeder card in Devices & services to verify LAN access. Each feeder needs confirmation.",
+        "data": {
+          "QR": "Authorization QR code",
+          "renew": "Renew QR code"
+        }
+      },
+      "manual": {
+        "title": "Use a local key",
+        "description": "Use your own 16-byte Tuya local key. Leave IP blank for discovery. This pairs for LAN only and disconnects video for this feeder. Use one local controller at a time.",
+        "data": {
+          "device_id": "Device ID",
+          "local_key": "Local key",
+          "host": "LAN IPv4 address"
+        }
+      },
+      "reconfigure": {
+        "title": "Authorize this feeder",
+        "description": "For video, first add a Tuya account through Europa Pro, then choose its key. You can also pair locally without video.",
+        "menu_options": {
+          "manual": "Use a local key",
+          "refresh_key": "Use the linked Tuya account"
+        }
+      },
+      "paired": {
         "title": "Choose a feeder",
         "description": "Select a paired Europa Pro. The suffix distinguishes devices with the same name.",
         "data": {
@@ -19,23 +59,27 @@
         "data": {
           "host": "LAN IPv4 address (optional)"
         }
-      },
-      "watch": {
-        "title": "Enable automatic discovery?",
-        "description": "No matching feeder is available yet. Confirm and then add or reload the official Tuya integration. Discovery persists across restarts and checks for feeders when Tuya loads or registers devices. This entry has no control entities. Each feeder needs separate confirmation before a local connection is opened."
       }
     },
     "error": {
       "invalid_host": "Enter a local unicast IPv4 address.",
       "not_found": "No matching broadcast. Check the network, retry or enter the address.",
       "host_in_use": "Another feeder already uses this address. Check its network settings.",
-      "cannot_connect": "Could not verify this feeder. Check the address, other LAN controllers and Tuya pairing."
+      "cannot_connect": "Could not verify this feeder. Check the address, other LAN controllers and Tuya pairing.",
+      "invalid_code": "Check the user code in the app.",
+      "not_authorized": "Confirm the login in the app or renew the QR code.",
+      "cloud_unavailable": "Could not complete the Tuya login. Try again.",
+      "invalid_key": "Check the device ID and 16-byte local key."
     },
     "abort": {
-      "already_configured": "The matching feeder is already configured or ignored.",
-      "not_paired": "No matching Europa Pro found. Pair the device and load the official Tuya integration first.",
-      "no_local_key": "Tuya has not provided the local key. Reload the official Tuya integration.",
-      "watch_exists": "Discovery is already configured. Make sure the entry is enabled and the official Tuya integration lists your feeder."
+      "already_configured": "Account or feeder already configured. Use Reconfigure on the existing entry.",
+      "wrong_account": "Please sign in to the original account.",
+      "not_paired": "No matching authorized feeder found.",
+      "no_local_key": "No key returned. Use a device owner account or enter the key manually.",
+      "legacy_watch": "Add a QR account through Europa Pro. The old discovery entry may be removed.",
+      "key_rejected": "Check your local key, device address and protocol version.",
+      "reauth_successful": "Authentication updated.",
+      "reconfigure_successful": "Configuration updated."
     }
   },
   "options": {
@@ -105,7 +149,7 @@
       "message": "Command not confirmed. Check device status before retrying."
     },
     "tuya": {
-      "message": "The Tuya integration is unavailable."
+      "message": "Link a Tuya account through Europa Pro to enable video."
     },
     "stream": {
       "message": "Tuya did not return a stream URL."
@@ -114,10 +158,10 @@
       "message": "Unknown option."
     },
     "tuya_setup": {
-      "message": "The Tuya integration has not loaded this feeder yet."
+      "message": "Cannot load this account's Tuya devices."
     },
     "lan_key": {
-      "message": "Tuya has not provided local connection details yet."
+      "message": "Reauthenticate this feeder using an authorized account or local key."
     },
     "broadcast": {
       "message": "Could not listen for LAN broadcasts."

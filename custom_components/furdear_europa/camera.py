@@ -3,14 +3,18 @@
 import asyncio
 from time import monotonic
 
+from homeassistant import config_entries
 from homeassistant.components import ffmpeg
 from homeassistant.components.camera import Camera, CameraEntityFeature
 from homeassistant.components.camera.prefs import get_dynamic_camera_stream_settings
 from homeassistant.components.stream import Orientation
+from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from tuya_sharing.customerapi import ApiRequestException
 
-from . import DOMAIN, device_info, matching_devices
+from . import DOMAIN, device_info
+from .discovery import matching_devices
 
 STREAM_REUSE_SECONDS = 30
 VISIBLE_FRAME = (
@@ -29,7 +33,7 @@ SNAPSHOT_FILTERS = {
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities([FeederCamera(entry.unique_id, entry.title)])
+    async_add_entities([FeederCamera(entry.unique_id, entry.title, entry.data.get("account_id"))])
 
 
 class FeederCamera(Camera):
@@ -40,31 +44,49 @@ class FeederCamera(Camera):
     _attr_brand = "Furdear"
     _attr_model = "Europa Pro"
 
-    def __init__(self, device_id, title="Furdear Europa Pro"):
+    def __init__(self, device_id, title="Furdear Europa Pro", account_id=None):
         super().__init__()
         self._device_id = device_id
+        self._account_id = account_id
         self._attr_unique_id = f"{device_id}_live"
         self._attr_device_info = device_info(device_id, title)
         self._source_lock = asyncio.Lock()
         self._hls_source_at = 0.0
 
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        if not self._account_id:
+            return
+
+        @callback
+        def account_changed(change, entry):
+            if entry.domain == DOMAIN and entry.entry_id == self._account_id:
+                self.async_write_ha_state()
+
+        self.async_on_remove(async_dispatcher_connect(
+            self.hass, config_entries.SIGNAL_CONFIG_ENTRY_CHANGED, account_changed
+        ))
+
+    def _pair(self):
+        if self._account_id:
+            return matching_devices(self.hass, self._account_id).get(self._device_id)
+        return None
+
     @property
     def available(self):
         # A previous cloud stream can expire while the camera itself stays online.
         # Keep the card actionable so opening it can negotiate a fresh session.
-        pair = matching_devices(self.hass).get(self._device_id)
-        return bool(pair and pair[1].online)
+        pair = self._pair()
+        return bool(pair)
 
     async def stream_source(self):
         return await self._allocate_stream("rtsp")
 
     async def _allocate_stream(self, protocol):
-        if not (pair := matching_devices(self.hass).get(self._device_id)):
+        if not (pair := self._pair()):
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="tuya")
-        manager, _ = pair
-        return await self.hass.async_add_executor_job(
-            manager.get_device_stream_allocate, self._device_id, protocol
-        )
+        account, _ = pair
+        return await account.async_stream(self._device_id, protocol)
 
     async def async_create_stream(self):
         """Renew the cloud URL when a later HLS request would reuse an old one."""

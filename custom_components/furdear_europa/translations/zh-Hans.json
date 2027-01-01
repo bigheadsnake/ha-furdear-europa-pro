@@ -3,6 +3,46 @@
     "flow_title": "{name}",
     "step": {
       "user": {
+        "title": "添加耐宠 Europa Pro",
+        "menu_options": {
+          "login": "涂鸦 App 扫码授权",
+          "manual": "手动输入局域网密钥",
+          "paired": "选择已授权账户中的喂食器"
+        }
+      },
+      "login": {
+        "title": "涂鸦 App 扫码授权",
+        "description": "在涂鸦智能或智能生活 App 中打开「我 → 设置 → 账号与安全」，填写用户码。耐宠将单独授权，读取设备列表、获取喂食器本地密钥并按需申请视频。仅确认本人发起的登录。",
+        "data": {
+          "user_code": "用户码"
+        }
+      },
+      "scan": {
+        "title": "扫码确认登录",
+        "description": "用同一 App 扫码并确认，再点提交。二维码过期时勾选刷新后提交。授权后在「设备与服务」中逐台确认发现的喂食器。确认前不会连接设备控制端口。",
+        "data": {
+          "QR": "授权二维码",
+          "renew": "刷新二维码"
+        }
+      },
+      "manual": {
+        "title": "手动输入局域网密钥",
+        "description": "填写自己设备的 16 字节本地密钥。IP 留空可自动查找。此方式仅启用局域网功能，已绑定的云视频将断开。请勿同时使用两个本地控制器。",
+        "data": {
+          "device_id": "设备 ID",
+          "local_key": "本地密钥",
+          "host": "局域网 IPv4 地址"
+        }
+      },
+      "reconfigure": {
+        "title": "为这台喂食器重新授权",
+        "description": "需要视频时，先通过「添加集成 → Furdear Europa Pro」扫码授权，再选择使用已授权账户。也可手动填写本地密钥，仅用局域网功能。",
+        "menu_options": {
+          "manual": "手动输入局域网密钥",
+          "refresh_key": "使用已授权的涂鸦账户"
+        }
+      },
+      "paired": {
         "title": "选择喂食器",
         "description": "选择涂鸦账号中的耐宠 Europa Pro。名称相同时可根据设备编号末六位区分。",
         "data": {
@@ -19,23 +59,27 @@
         "data": {
           "host": "局域网 IPv4 地址（可选）"
         }
-      },
-      "watch": {
-        "title": "启用自动发现？",
-        "description": "目前没有匹配的耐宠喂食器。确认后请添加或重新加载官方 Tuya 集成。即使 HA 重启，发现服务也会在涂鸦注册设备或加载账号时查找喂食器。此条目没有控制实体。每台喂食器需要单独确认后才会连接。"
       }
     },
     "error": {
       "invalid_host": "请输入有效的局域网 IPv4 单播地址。",
       "not_found": "未收到匹配的设备广播，请检查网络后重试或填写地址。",
       "host_in_use": "该地址已被另一台喂食器使用，请先核对两台设备的网络设置。",
-      "cannot_connect": "无法验证此喂食器，请核对 IP、涂鸦配对和其他局域网控制连接。"
+      "cannot_connect": "无法验证此喂食器，请核对 IP、涂鸦配对和其他局域网控制连接。",
+      "invalid_code": "请检查 App 中的用户码。",
+      "not_authorized": "请在 App 中确认登录，或勾选刷新二维码后重试。",
+      "cloud_unavailable": "暂时无法完成涂鸦登录，请重试。",
+      "invalid_key": "请检查设备 ID 和 16 字节本地密钥。"
     },
     "abort": {
-      "already_configured": "匹配的喂食器已配置或已忽略。",
-      "not_paired": "未找到匹配的 Europa Pro，请先在 App 配对并加载官方 Tuya 集成。",
-      "no_local_key": "涂鸦尚未提供局域网密钥，请重新加载官方 Tuya 集成。",
-      "watch_exists": "已有自动发现条目。请检查它是否启用，并在官方 Tuya 集成中确认喂食器已加载。"
+      "already_configured": "已添加该账户或喂食器，请在原配置中选择重新配置。",
+      "wrong_account": "请使用原来的涂鸦账户重新授权。",
+      "not_paired": "未找到已授权的匹配设备。",
+      "no_local_key": "未返回密钥，请使用设备所有者账户扫码或手动填写密钥。",
+      "legacy_watch": "请通过耐宠集成添加扫码账户。旧自动发现条目可以删除。",
+      "key_rejected": "请检查本地密钥、设备地址及协议版本。",
+      "reauth_successful": "已更新授权。",
+      "reconfigure_successful": "已更新配置。"
     }
   },
   "options": {
@@ -105,7 +149,7 @@
       "message": "喂食器未确认指令，请查看当前状态后再试"
     },
     "tuya": {
-      "message": "涂鸦集成当前不可用"
+      "message": "请在耐宠集成中扫码授权以使用视频。"
     },
     "stream": {
       "message": "涂鸦暂时没有返回直播地址"
@@ -114,10 +158,10 @@
       "message": "未知选项"
     },
     "tuya_setup": {
-      "message": "涂鸦集成尚未加载这台 Europa Pro"
+      "message": "暂时无法获取已授权的涂鸦设备。"
     },
     "lan_key": {
-      "message": "涂鸦集成尚未提供局域网连接信息"
+      "message": "请使用耐宠集成内授权的账户或本地密钥重新验证设备。"
     },
     "broadcast": {
       "message": "无法监听喂食器的局域网广播"

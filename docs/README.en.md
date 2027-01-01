@@ -9,25 +9,27 @@ A community integration for the **Furdear Europa Pro wet food feeder**. Useful w
 ## What runs locally?
 
 - **LAN control** uses Tuya protocol 3.5 for mode, cooling, tray selection, the electronic lid, manual heating and camera settings. The coordinator serializes writes and polls every two seconds. After a failed query it can learn a new IP from LAN broadcasts and validate the device before saving that address.
-- **Startup** requires the loaded [official Tuya integration](https://www.home-assistant.io/integrations/tuya/). The integration obtains the device ID and local key from the Tuya runtime. It does not ask you to paste the key into YAML. A cold start without cloud access is not guaranteed.
+- **Startup** uses the local key stored with each verified feeder. Official HA Tuya is optional. Version 0.3.0 does not access its sessions, settings or device cache.
 - **Live video and snapshots** require Tuya cloud access and temporary stream URLs. HA uses Stream and FFmpeg. The camera supports pan steps, volume, night vision, privacy, flip, watermark, motion detection and SD recording settings. No SD playback or archive downloads are included.
 
 ## Installation
 
 Use the button above or add `https://github.com/bigheadsnake/ha-furdear-europa-pro` in **HACS → Custom repositories** as an integration and download it. Restart HA and skip the manual copy in step 2.
 
-1. Pair your feeders in the Tuya app. Check that the official HA Tuya integration lists them, even if they have no entities.
+1. Pair your feeders in the Tuya app. Use an account that owns the devices.
 2. Copy [`custom_components/furdear_europa`](../custom_components/furdear_europa) into your HA configuration directory under `custom_components/`. Check that `custom_components/furdear_europa/manifest.json` exists. Restart HA.
-3. Open **Settings → Devices & services**. Configure the discovered feeder and confirm its address. If no card appears, use **Add integration → Furdear Europa Pro** to start automatic address lookup.
+3. Open **Settings → Devices & services → Add integration → Furdear Europa Pro** and choose one of the methods below.
 4. Compare the reported tray, lid and mode with the app before using any control. The setup form supports English and Simplified Chinese. Entity labels, choices and errors are localized. Use the raw values of select entities in automations.
 
-Keep a single LAN controller connected to a feeder. The old test domain and the new integration have different identifiers. Back up HA and check automation references before migrating. The official Tuya integration should remain enabled.
+Keep a single LAN controller connected to a feeder. The old test domain and the new integration have different identifiers. Back up HA and check automation references before migrating.
 
 ## Discovery and multiple feeders
 
 - For a single available feeder, confirm the suggested address. For multiple feeders, confirm each discovery card or select one from the list. The last six characters of the device ID and an extra number when needed help distinguish duplicate names.
-- **Furdear first (0.2.0)** — After installation and restart, [open setup](https://my.home-assistant.io/redirect/config_flow_start/?domain=furdear_europa). If no feeder is paired yet, confirm **Enable automatic discovery** once. Then add or reload the official Tuya integration. No YAML, IP or credentials are needed for this listener. It survives restarts and checks paired devices when Tuya loads or registers a device. The listener has zero entities. Each confirmed feeder gets a separate entry.
-- **Tuya first** — A matching DHCP event and UDP announcement can trigger the first card. Without that event, use the setup link once. Downloading the integration alone does not activate it. Existing feeders and the optional YAML startup key from 0.1.0 still work.
+- **QR sign-in (video and local control)**. Open the [setup flow](https://my.home-assistant.io/redirect/config_flow_start/?domain=furdear_europa) and choose Sign in with Tuya. Enter the User Code from Me → Settings → Account and Security in Tuya Smart or Smart Life. Scan the QR code in that app, approve the login, then submit in HA. Renew an expired QR code using the checkbox. The independent account entry lists devices and filters by model. Confirm each discovered feeder separately. Reload this account after adding new devices.
+- **Manual pairing**. Supply your device ID and 16-byte local key. A LAN address is optional. Video requires QR authorization. Local camera settings remain available.
+- **Upgrading from 0.1 or 0.2**. Back up HA and keep existing feeder entries. For video, first link an account here, then reauthenticate each original entry using that account. Alternatively enter your local key. Reopen the prompt if it predates sign-in. The old Auto Discovery listener is optional. Identifiers and cached schedules survive reauthentication.
+- **Credentials**. Reauthenticate an expired account by scanning with the same account. After a device reset, reload the account and reconfigure the feeder key. HA stores local keys per feeder and login tokens per account. Protect configuration and backups. Removing an account attempts to revoke its session and leaves paired LAN keys in place. Remove the feeder entry to delete its key.
 - A matching account device with a local key can be shown even if UDP is blocked. Allow about eight seconds for lookup. On the address form, submit a blank field to retry or enter a private IPv4 address. Check VLAN and Docker network isolation if needed.
 
 - A read-only local status check verifies the address after confirmation. Shared devices are deduplicated by Tuya device ID. Each feeder has its own connection, cache, options and entity IDs. Check the actual IDs in HA before copying automation examples.
@@ -40,7 +42,7 @@ Test movement with an empty tray and keep pets away from the mechanism. This int
 
 ## Optional cloud schedule access
 
-Off by default. Only the Tuya China data center is supported. This option uses a separate developer project. The official HA Tuya session still provides the LAN credentials and camera access.
+Off by default. Only the Tuya China data center is supported. This option uses a separate developer project. QR sign-in and developer access are independent.
 
 1. Create a Smart Home project in the [Tuya developer portal](https://platform.tuya.com/cloud/). Check the availability, terms, expiry and quota of IoT Core, Authorization Token Management and Smart Home Basic Service.
 2. Link your app account by scanning the QR code. Choose custom linking, select only the feeders that need schedule queries and grant read access.
