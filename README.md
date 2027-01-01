@@ -31,17 +31,21 @@
 
 ## 安装
 
-建议使用 HA Core 2026.10.4 或更新版本。请先在涂鸦 App 中配网。
+在 **Marketplace** 或 **HACS** 中搜索 **Furdear Europa Pro** 即可安装，无需添加自定义仓库。
 
-**HACS 自定义仓库**　已安装 HACS 的用户可点击文首按钮，或进入 HACS → 右上角菜单 → 自定义仓库。添加 `https://github.com/bigheadsnake/ha-furdear-europa-pro`，类型选“集成”，下载 Furdear Europa Pro 后重启。以下第 3 步仅适用于手动安装。
+| Home Assistant 版本 | 安装步骤 |
+| --- | --- |
+| 2026.11 及以上 | 以管理员身份打开 **设置 → [Marketplace](https://www.home-assistant.io/integrations/marketplace/)**，搜索并打开 **Furdear Europa Pro**，选择 **安装** 并确认版本。若提示重启，请按提示操作。 |
+| 2026.10 系列（从 2026.10.4 起） | 打开 **HACS**，搜索 **Furdear Europa Pro**，或点击文首的 HACS 按钮。下载集成后重启 Home Assistant。 |
 
-**手动安装与首次配对**
+**手动安装（备选）**　将本仓库的 [`custom_components/furdear_europa`](custom_components/furdear_europa) 文件夹复制到 HA 配置目录下的 `custom_components/` 中。确认 `<config>/custom_components/furdear_europa/manifest.json` 存在后重启 HA。
 
-1. 确认喂食器出现在涂鸦智能或智能生活 App 中。
-2. 将 HA 与喂食器放在能互通的局域网内。建议让 HA 接收设备广播，通常无需查询 IP。
-3. 将本仓库的 [`custom_components/furdear_europa`](custom_components/furdear_europa) 整个目录复制到 HA 配置目录。最终路径应为 `<config>/custom_components/furdear_europa/manifest.json`。无需把仓库根目录、测试或文档复制进去。
-4. 重启 HA，打开 [添加 Furdear Europa Pro](https://my.home-assistant.io/redirect/config_flow_start/?domain=furdear_europa)，或在 **设置 → 设备与服务 → 添加集成** 中搜索名称。选择下方的一种授权方式。
-5. 打开新设备，检查当前模式、到位盘、电子盖状态是否和 App 一致。若画面横置，在 HA 摄像头设置中调整显示方向。界面支持简体中文与英文。自动化使用稳定的状态值，参见[实体与点位](docs/entities.md)。
+### 首次配对
+
+1. 在涂鸦智能或智能生活 App 中完成喂食器配网，确保 HA 和喂食器在局域网内可以互通。通常无需手填 IP。
+2. 如果安装后已打开配置页，直接选择[授权方式](#选择授权方式)。否则点击[添加 Furdear Europa Pro](https://my.home-assistant.io/redirect/config_flow_start/?domain=furdear_europa)，或在 **设置 → 设备与服务 → 添加集成** 中搜索 **Furdear Europa Pro**。
+3. 需要直播和截图时，请使用设备所有者账号扫码授权，再逐台确认发现的喂食器。只需本地控制时，也可以手动输入设备 ID 和本地密钥。
+4. 操作前，对照 App 核对当前模式、到位盘和电子盖状态。若画面横置，在 HA 摄像头设置中调整显示方向。界面支持简体中文与英文。自动化使用稳定的状态值，参见[实体与点位](docs/entities.md)。
 
 > **已有旧版或其他本地控制器？** 同一台机器建议只保持一个局域网控制连接。旧版 `furdear_europa_test` 与本项目的集成域和实体 ID 不同。迁移前备份 HA、记录现有自动化引用，在维护窗口停用旧连接后再配置本版。两者不会自动迁移。可保留官方 Tuya 集成作对照。
 

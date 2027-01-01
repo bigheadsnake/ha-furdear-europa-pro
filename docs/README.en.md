@@ -14,12 +14,21 @@ A community integration for the **Furdear Europa Pro wet food feeder**. Useful w
 
 ## Installation
 
-Use the button above or add `https://github.com/bigheadsnake/ha-furdear-europa-pro` in **HACS → Custom repositories** as an integration and download it. Restart HA and skip the manual copy in step 2.
+Search for **Furdear Europa Pro** in the **Marketplace** or **HACS**. The integration is in the default catalog, so you can skip adding a custom repository.
 
-1. Pair your feeders in the Tuya app. Use an account that owns the devices.
-2. Copy [`custom_components/furdear_europa`](../custom_components/furdear_europa) into your HA configuration directory under `custom_components/`. Check that `custom_components/furdear_europa/manifest.json` exists. Restart HA.
-3. Open **Settings → Devices & services → Add integration → Furdear Europa Pro** and choose one of the methods below.
-4. Compare the reported tray, lid and mode with the app before using any control. The setup form supports English and Simplified Chinese. Entity labels, choices and errors are localized. Use the raw values of select entities in automations.
+| Home Assistant version | Installation steps |
+| --- | --- |
+| 2026.11 or later | As an administrator, open **Settings → [Marketplace](https://www.home-assistant.io/integrations/marketplace/)**. Search for **Furdear Europa Pro**, open the result, select **Install** and confirm the version. Restart Home Assistant if prompted. |
+| 2026.10.x starting with 2026.10.4 | Open **HACS** and search for **Furdear Europa Pro**, or use the HACS button above. Download the integration and restart Home Assistant. |
+
+**Manual installation (optional)** — Copy [`custom_components/furdear_europa`](../custom_components/furdear_europa) into the `custom_components/` folder in your Home Assistant configuration directory. Check that `<config>/custom_components/furdear_europa/manifest.json` exists, then restart Home Assistant.
+
+### First-time setup
+
+1. Pair the feeder in Tuya Smart or Smart Life. Make sure Home Assistant can reach it over the LAN. The integration can usually find the IP address automatically.
+2. If setup opens after installation, continue there. Otherwise, [add Furdear Europa Pro](https://my.home-assistant.io/redirect/config_flow_start/?domain=furdear_europa) or search for **Furdear Europa Pro** under **Settings → Devices & services → Add integration**.
+3. For live video and snapshots, sign in by QR code with the account that owns the feeders, then confirm each discovered feeder. For local control only, you can enter the device ID and local key manually. See [Discovery and multiple feeders](#discovery-and-multiple-feeders).
+4. Compare the mode, current tray and electronic lid state with the app before using any controls. The interface supports English and Simplified Chinese. Use the raw values of select entities in automations.
 
 Keep a single LAN controller connected to a feeder. The old test domain and the new integration have different identifiers. Back up HA and check automation references before migrating.
 
