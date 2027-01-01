@@ -54,7 +54,7 @@
   "issue_tracker": "https://github.com/bigheadsnake/ha-furdear-europa-pro/issues",
   "requirements": [
     "tinytuya==1.21.1",
-    "tuya-device-sharing-sdk==0.2.15"
+    "tuya-device-sharing-sdk>=0.2.15"
   ],
   "version": "0.3.0"
 }

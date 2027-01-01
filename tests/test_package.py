@@ -30,7 +30,7 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(manifest["domain"], DOMAIN)
         self.assertTrue(manifest["config_flow"])
         self.assertEqual(manifest["requirements"], [
-            "tinytuya==1.21.1", "tuya-device-sharing-sdk==0.2.15",
+            "tinytuya==1.21.1", "tuya-device-sharing-sdk>=0.2.15",
         ])
         self.assertNotIn("tuya", manifest["dependencies"])
         for module in COMPONENT.glob("*.py"):
